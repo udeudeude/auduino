@@ -1,1 +1,33 @@
 # auduino
+
+**Turn an old phone or tablet into the brains and sensors of an Arduino, using its headphone jack.**
+
+No laptop in the finished system. No Wi-Fi or Bluetooth required on the Arduino.
+
+## Design goals
+
+1. A compact, self-contained phone/tablet + Arduino system.
+2. Bidirectional communication where the phone's headset microphone input is available.
+3. Reuse ordinary 3.5 mm audio cables and inexpensive passive components where practical.
+4. Run offline, including on older iPads and iPhones.
+5. Reuse and credit proven designs rather than inventing a modem prematurely.
+6. Support arbitrary sensor readings, commands, and actuator control, not just tone-triggered LEDs.
+
+## Existing projects to evaluate
+
+- [Public Lab WebJack](https://github.com/publiclab/webjack): browser-to-microcontroller audio communication.
+- [arms22 SoftModem](https://github.com/arms22/SoftModem): Arduino software modem and hardware reference.
+- [HiJack](https://web.eecs.umich.edu/~prabal/pubs/papers/kuo10hijack.pdf): smartphone headset data and power research.
+- [NXP Quick-Jack](https://www.nxp.com/docs/en/user-guide/UM10815.pdf): headset-accessory implementation.
+
+These are research leads, **not yet validated** for the user's specific iPads or Arduino boards. See [research and compatibility notes](docs/research.md).
+
+## First milestone
+
+Verify a documented audio-output-to-Arduino receive circuit on a breadboard, with a known test signal. Then verify an end-to-end command, and only then pursue the headset microphone return channel.
+
+**Electrical warning:** headphone output is AC-coupled and bipolar; an Arduino analog or digital input must not be connected to it without a suitable bias, current limiting, and protection circuit. The microphone input can supply plug-in bias and must not be driven directly from an Arduino output.
+
+## Status
+
+Repository initialized. No hardware communication or browser compatibility has yet been verified.

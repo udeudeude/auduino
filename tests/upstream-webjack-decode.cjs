@@ -89,7 +89,7 @@ async function browserWav(message){
     const actual=await browserWav(message);
     assert.equal(actual.length,
       (F.WEBJACK_WAKE_BITS+F.PREAMBLE_BITS+expected.length*10+F.WEBJACK_POSTAMBLE_BITS+F.WEBJACK_TERMINATOR_BITS)*36);
-    for(const clippedMs of [0,75,150,220]){
+    for(const clippedMs of [0,75,150,220,300,315,330,340]){
       const clipped=actual.subarray(Math.round(44100*clippedMs/1000));
       assert.deepEqual(listen(clipped),expected,
         'unmodified upstream WebJack must receive full packet with '+clippedMs+' ms missing from start');

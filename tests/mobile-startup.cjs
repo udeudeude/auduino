@@ -25,7 +25,7 @@ async function browserWave(){
   const html=fs.readFileSync(path.join(__dirname,'../web/index.html'),'utf8');
   const js=html.match(/<script>([\s\S]*?)<\/script>/)?.[1];
   assert(js,'mobile control script exists');
-  const els={message:{value:'HELLO'},volume:{value:'0.22'},send:{},check:{},download:{},stop:{},status:{textContent:''}};
+  const els={message:{value:'HELLO'},volume:{value:'0.22'},receiver:{value:'arduino'},send:{},check:{},download:{},stop:{},status:{textContent:''}};
   const player={pause(){},async play(){},currentTime:0};
   els.player=player;
   const blobs=new Map();let id=0;

@@ -11,7 +11,7 @@ const inlineScripts=Array.from(html.matchAll(/<script>([\s\S]*?)<\/script>/g),m=
 const controllers=inlineScripts.filter(source=>source.includes("getElementById('send')"));
 assert.equal(controllers.length,1,'exactly one controller owns playback handlers');
 const js=controllers[0];
-const elements={message:{value:'HELLO'},volume:{value:'0.22'},send:{},check:{},download:{},stop:{},status:{textContent:'Ready'}};
+const elements={message:{value:'HELLO'},volume:{value:'0.22'},receiver:{value:'arduino'},send:{},check:{},download:{},stop:{},status:{textContent:'Ready'}};
 let changes=0;
 const player={playing:false,currentTime:0,src:'',pause(){this.playing=false;},async play(){this.playing=true;},onended:null};
 Object.defineProperty(player,'src',{get(){return this._src;},set(v){this._src=v;this.playing=false;changes++;}});

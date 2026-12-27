@@ -1,0 +1,10 @@
+{
+  "name": "Auduino",
+  "short_name": "Auduino",
+  "description": "Offline audio-jack modem transmitter for Arduino SoftModem",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#111111",
+  "theme_color": "#111111"
+}

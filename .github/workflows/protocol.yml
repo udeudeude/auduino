@@ -2,6 +2,11 @@ name: Modem protocol regression
 on:
   push:
   pull_request:
+# Keep only the newest verification for a branch; each repair can create
+# several commits while an earlier firmware toolchain is still installing.
+concurrency:
+  group: auduino-protocol-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   decode:
     runs-on: ubuntu-latest

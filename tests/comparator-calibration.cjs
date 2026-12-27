@@ -36,13 +36,21 @@ for(let stage=0;stage<stages.length;stage++){
  assert.deepEqual(actual,message,'fresh SoftModem HELLO packet '+stage);
  console.log('PASS: '+Math.round(100*stages[stage])+'% packet independently decoded; silence preserved');
 }
-// The original 5 V receiver uses an AC midpoint near 2.50 V and a
-// comparator reference at 2.70 V: +0.30 V peak is required. This models
-// only the threshold, with no claims about a particular phone's output.
-const crosses=(amplitude,fullScalePeak)=>2.5+amplitude*fullScalePeak>2.7;
-assert.deepEqual(Array.from(stages,level=>crosses(level,1)),[false,true,true]);
-assert.deepEqual(Array.from(stages,level=>crosses(level,.6)),[false,false,true]);
-assert.deepEqual(Array.from(stages,level=>crosses(level,.4)),[false,false,false]);
-assert(crosses(.45,1),'new Play default crosses in the illustrative 1V-peak model');
-assert(!crosses(.22,1),'old Play default misses in the illustrative 1V-peak model');
-console.log('PASS: explicit comparator-margin cases reveal previous low-level default');
+// Vendor 5 V *example*: AIN0 midpoint 2.50 V, AIN1 reference 2.70 V
+// => 0.20 V margin. The generic +300mV claim contradicts this example!
+// For 3.3 V, AIN1=1.95 V is 0.30 V over its 1.65 V midpoint.
+// These are deliberately simplified hypothetical scenarios.
+const crosses=(amplitude,fullScalePeak,bias=2.5,reference=2.7)=>
+  bias+amplitude*fullScalePeak>reference;
+assert.deepEqual(Array.from(stages,level=>crosses(level,1)),[true,true,true]);
+assert.deepEqual(Array.from(stages,level=>crosses(level,.6)),[false,true,true]);
+assert.deepEqual(Array.from(stages,level=>crosses(level,.4)),[false,false,true]);
+assert.deepEqual(Array.from(stages,level=>crosses(level,.25)),[false,false,false]);
+assert(!crosses(.22,.8),'old default misses 5V example with 0.8V full-scale peak');
+assert(crosses(.45,.8),'new default clears 5V example with 0.8V full-scale peak');
+assert.deepEqual(
+ Array.from(stages,level=>crosses(level,.8,1.65,1.95)),
+ [false,true,true],
+ '3.3V example has a 300mV threshold offset'
+);
+console.log('PASS: explicit 5V/3.3V comparator scenarios, vendor discrepancy documented');

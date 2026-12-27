@@ -17,13 +17,17 @@ assert(controller.includes(version[1]),'UI must check the current service worker
 const origin='https://example.test/auduino/web/';
 const assets=['./','./index.html','./fsk.js','./manifest.webmanifest'];
 
-async function scenario({cacheVersions=[],missing=[],rejectRegistration=false,pending=false,standalone=false,serviceWorker=true}={}){
+async function scenario({cacheVersions=[],missing=[],rejectRegistration=false,pending=false,standalone=false,serviceWorker=true,appearsAfter=0}={}){
   const label={textContent:'Offline availability: checking'};
-  let watchdog=null, cancelled=false;
+  let watchdog=null, cancelled=false, polls=0;
   const installed=new Map(cacheVersions.map(version=>[version,new Set(assets
     .filter(asset=>!missing.includes(asset)).map(asset=>new URL(asset,origin).href))]));
   const caches={
-    keys(){return Promise.resolve(Array.from(installed.keys()));},
+    keys(){
+      polls++;
+      if(appearsAfter&&polls>=appearsAfter)installed.set(version[1],new Set(assets.map(asset=>new URL(asset,origin).href)));
+      return Promise.resolve(Array.from(installed.keys()));
+    },
     open(name){return Promise.resolve({match(url){assert.equal(typeof url,'string','Cache.match should receive a standard URL string');return Promise.resolve(installed.get(name)?.has(url)?{ok:true}:undefined);}});}
   };
   const navigator=serviceWorker?{serviceWorker:{
@@ -32,18 +36,26 @@ async function scenario({cacheVersions=[],missing=[],rejectRegistration=false,pe
   }}:{};
   const context={document:{getElementById(name){assert.equal(name,'offline');return label;}},
     navigator,location:{protocol:'https:',href:origin+'index.html'},window:{matchMedia(){return {matches:standalone};}},
-    caches,URL,Promise,setTimeout(fn){watchdog=fn;return 1;},clearTimeout(){cancelled=true;}};
+    caches,URL,Promise,setTimeout(fn,ms){
+      if(ms===8000){watchdog=fn;return 1;}
+      assert.equal(ms,500,'cache retry cadence');
+      Promise.resolve().then(fn);
+      return 2;
+    },clearTimeout(){cancelled=true;}};
   vm.runInNewContext(controller,context,{filename:'web-index-offline-controller'});
   for(let i=0;i<12;i++)await Promise.resolve();
   if(pending){assert(watchdog,'pending installs need a status watchdog');watchdog();}
-  for(let i=0;i<12;i++)await Promise.resolve();
-  return {status:label.textContent,cancelled};
+  await new Promise(resolve=>setImmediate(resolve));
+  return {status:label.textContent,cancelled,polls};
 }
 
 (async()=>{
   const complete=await scenario({cacheVersions:[version[1]]});
   assert.match(complete.status,/Offline ready/);
   assert(complete.cancelled,'completed verification clears pending status watchdog');
+  const recovering=await scenario({cacheVersions:['auduino-shell-v15'],appearsAfter:4});
+  assert.match(recovering.status,/Offline ready/,'current release installing after old ready should recover without reload');
+  assert(recovering.polls>=4,'must recheck current release during installation');
   const stale=await scenario({cacheVersions:['auduino-shell-v15']});
   assert.match(stale.status,/Offline not ready/,'old active worker is not evidence the new shell is cached');
   const partial=await scenario({cacheVersions:[version[1]],missing:['./fsk.js']});

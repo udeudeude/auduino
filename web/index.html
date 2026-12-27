@@ -186,9 +186,18 @@ window.addEventListener('pagehide',()=>{
      }));
    });
  }
+ // A surviving older worker can resolve ready before the replacement shell
+ // finishes installing. Retry briefly rather than producing a false failure.
+ function waitForCurrentShell(attempt){
+   return verifyCurrentShell().catch(function(error){
+     if(attempt>=19)throw error;
+     return new Promise(function(resolve){setTimeout(resolve,500);})
+       .then(function(){return waitForCurrentShell(attempt+1);});
+   });
+ }
  navigator.serviceWorker.register('./sw.js')
    .then(function(){return navigator.serviceWorker.ready;})
-   .then(verifyCurrentShell)
+   .then(function(){return waitForCurrentShell(0);})
    .then(function(){
      verified=true;clearTimeout(watchdog);
      const standalone=Boolean(navigator.standalone)||

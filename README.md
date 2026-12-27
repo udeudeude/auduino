@@ -44,7 +44,7 @@ in Safari alone is not sufficient. Later, both packet creation and WAV playback
 work without network access. Loading `file://` directly cannot install
 a service worker.
 
-**Offline readiness is now verified against Cache Storage, not merely a registered worker.** An old active service worker can satisfy `serviceWorker.ready` while a new installation has failed; the page checks that every asset in the current versioned cache is present before reporting **Offline ready**. If installation stalls, it reports **Offline setup pending** rather than indefinitely saying **checking**. `node tests/offline-readiness.cjs` reproduces stale, incomplete, failed, and hanging installations without hardware.
+**Offline readiness is now verified against Cache Storage, not merely a registered worker.** An old active service worker can satisfy `serviceWorker.ready` while a new installation has failed; the page checks that every asset in the current versioned cache is present before reporting **Offline ready**, retrying briefly while a newer worker finishes installing. If installation stalls, it reports **Offline setup pending** rather than indefinitely saying **checking**. `node tests/offline-readiness.cjs` reproduces stale, incomplete, failed, and hanging installations without hardware.
 
 The device/browser can eventually evict stored website data; offline readiness
 is not a promise of permanent retention. A full app-shell update requires a

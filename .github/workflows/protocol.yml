@@ -13,6 +13,7 @@ jobs:
       - run: node tests/independent-fsk-decode.cjs
       - run: node tests/receiver-sync.cjs
       - run: node tests/browser-interaction.cjs
+      - run: node tests/native-replay-safety.cjs
       - run: node tests/comparator-calibration.cjs
       - run: node tests/softmodem-comparator.cjs
       - run: node tests/webjack-interop.cjs

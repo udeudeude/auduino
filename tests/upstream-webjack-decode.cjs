@@ -1,65 +1,104 @@
 'use strict';
-// Exercise the ORIGINAL Public Lab WebJack decoder, not the Auduino receiver.
-// CI downloads src/decoder.js pinned to publiclab/webjack commit 90b5a2c.
-// The upstream decoder is GPL-3.0; it is loaded at test time, not vendored.
+// Decode actual Auduino browser-generated WAV with ORIGINAL Public Lab WebJack.
+// CI downloads decoder.js at immutable upstream commit 90b5a2c (GPL-3.0).
+// Not the Auduino independent receiver, and no upstream code is vendored.
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const F=require('../web/fsk.js');
 const decoderPath=process.argv[2];
-if(!decoderPath)throw Error('Pass path to pinned upstream WebJack src/decoder.js');
-const source=fs.readFileSync(decoderPath,'utf8')
-  .replace('var bitlengths = demod(samples);',
-    'var bitlengths = demod(samples); if(bitlengths.length) console.log("upstream transitions",bitlengths);');
-const sandbox={console,WebJack:{},Class:{extend(proto){
+if(!decoderPath)throw Error('Pass pinned upstream WebJack decoder.js file path');
+const sandbox={WebJack:{},Class:{extend(proto){
   function Decoder(args){proto.init.call(this,args);}
   return Decoder;
 }}};
-vm.runInNewContext(source,sandbox,{filename:'upstream-webjack-decoder.js'});
+vm.runInNewContext(fs.readFileSync(decoderPath,'utf8'),sandbox,
+  {filename:'upstream-webjack-decoder.js'});
 assert.equal(typeof sandbox.WebJack.Decoder,'function');
 
-function frame(bytes,preamble,postamble){
-  return F.samples(bytes,preamble,.45,postamble);
-}
 function listen(pcm,chunkSize=8192){
-  // Prime WebJack's initial INACTIVE state with a short unrelated low tone.
-  // Without a prior transition its first carrier end is discarded. The warmup
-  // is shorter than the 12-bit minimum preamble, so it cannot impersonate one.
+  // The upstream decoder starts INACTIVE, normally primed by microphone audio.
+  // Provide 4 symbols of unrelated LOW tone to produce an initial transition.
+  // This is too short to qualify as a WebJack preamble (minimum 12 symbols).
   const lead=4*36;
   const mic=new Int16Array(lead+pcm.length);
-  for(let i=0;i<lead;i++)mic[i]=Math.round(0.45*32767*Math.sin(2*Math.PI*4900*i/44100));
+  for(let i=0;i<lead;i++)
+    mic[i]=Math.round(0.45*32767*Math.sin(2*Math.PI*4900*i/44100));
   mic.set(pcm,lead);
-  pcm=mic;
   const received=[];
   const decoder=new sandbox.WebJack.Decoder({
     sampleRate:44100,baud:1225,freqLow:4900,freqHigh:7350,
     softmodem:true,raw:true,debug:false,
     onReceive(bytes){received.push(...Array.from(bytes));}
   });
-  for(let start=0;start<pcm.length;start+=chunkSize){
+  for(let start=0;start<mic.length;start+=chunkSize){
     const block=new Float32Array(chunkSize);
-    const slice=pcm.subarray(start,Math.min(start+chunkSize,pcm.length));
-    for(let i=0;i<slice.length;i++)block[i]=slice[i]/32767;
+    const n=Math.min(chunkSize,mic.length-start);
+    for(let i=0;i<n;i++)block[i]=mic[start+i]/32767;
     decoder.decode(block);
   }
   return received;
 }
-for(const bytes of [[72,69,76,76,79],[0,255,85,170,1,128]]){
-  const cases=[
-    ['Auduino WebJack tail, 7 mark bits',frame(bytes,F.PREAMBLE_BITS,F.POSTAMBLE_BITS)],
-    ['Upstream SoftModem tail, 1 mark bit',frame(bytes,F.PREAMBLE_BITS,1)],
-    ['Padded upstream mark and low push',null]
-  ];
-  const base=frame(bytes,F.PREAMBLE_BITS,1);
-  // A single LOW push bit triggers a transition to flush the last HIGH run.
-  const low=new Int16Array(36);
-  for(let i=0;i<36;i++)low[i]=Math.round(0.45*32767*Math.sin(2*Math.PI*4900*i/44100));
-  const padded=new Int16Array(base.length+low.length);
-  padded.set(base);padded.set(low,base.length);cases[2][1]=padded;
-  for(const [name,pcm] of cases){
-    const result=listen(pcm);
-    console.log(JSON.stringify({bytes:bytes.length,variant:name,received:result}));
-    if(name==='Padded upstream mark and low push')
-      assert.deepEqual(result,bytes,'Upstream decoder should recover a boundary-terminated reference frame');
-  }
+function wavPcm(wav){
+  const v=new DataView(wav);
+  assert.equal(v.getUint32(24,true),44100);
+  assert.equal(v.getUint16(34,true),16);
+  const n=v.getUint32(40,true)/2;
+  assert.equal(n*2+44,wav.byteLength);
+  const pcm=new Int16Array(n);
+  for(let i=0;i<n;i++)pcm[i]=v.getInt16(44+2*i,true);
+  return pcm;
 }
+async function browserWav(message){
+  const html=fs.readFileSync(require('node:path').join(__dirname,'../web/index.html'),'utf8');
+  const script=Array.from(html.matchAll(/<script>([\s\S]*?)<\/script>/g),m=>m[1])
+    .find(s=>s.includes("getElementById('send')"));
+  assert(script,'single browser playback controller exists');
+  const els={message:{value:message},volume:{value:'0.45'},
+    receiver:{value:'webjack'},send:{},check:{disabled:false},
+    stop:{},download:{},status:{textContent:'Ready'}};
+  const player={pause(){},async play(){},currentTime:0,src:''};
+  els.player=player;
+  const objects=new Map();let id=0,downloadUrl=null;
+  const url={createObjectURL(blob){const key='blob:local-'+(++id);
+    objects.set(key,blob);return key;},revokeObjectURL(){}};
+  const document={
+    getElementById(key){if(!(key in els))throw Error('Missing '+key);return els[key];},
+    createElement(){return {click(){downloadUrl=this.href;}};}
+  };
+  vm.runInNewContext(script,{document,URL:url,Blob,AuduinoFSK:F,
+    setTimeout(){},window:{addEventListener(){}}});
+  await els.send.onclick();
+  assert.match(els.status.textContent,/Playing encoded packet/);
+  const playing=wavPcm(await objects.get(player.src).arrayBuffer());
+  els.download.onclick();
+  const saved=wavPcm(await objects.get(downloadUrl).arrayBuffer());
+  assert.deepEqual(saved,playing,'Save WAV preserves WebJack terminal symbol');
+  return playing;
+}
+(async()=>{
+  const cases=[
+    ['HELLO',[72,69,76,76,79]],
+    ['Auduino',[65,117,100,117,105,110,111]]
+  ];
+  for(const [message,expected] of cases){
+    const before=F.samples(expected,F.PREAMBLE_BITS,.45,F.POSTAMBLE_BITS);
+    assert.notDeepEqual(listen(before),expected,
+      'old 7-mark-bit trailer leaves complete message buffered in original decoder');
+    const actual=await browserWav(message);
+    assert.equal(actual.length,
+      (F.PREAMBLE_BITS+expected.length*10+F.WEBJACK_POSTAMBLE_BITS+F.WEBJACK_TERMINATOR_BITS)*36);
+    assert.deepEqual(listen(actual),expected,
+      'upstream WebJack decoder returns every browser-generated byte, including final one');
+    console.log('PASS: original WebJack decoder received exact '+message+' bytes from browser WAV');
+  }
+  const binary=[0,255,85,170,1,128];
+  assert.deepEqual(listen(F.samples(binary,F.PREAMBLE_BITS,.45,
+    F.WEBJACK_POSTAMBLE_BITS,F.WEBJACK_TERMINATOR_BITS)),binary,
+    'unmodified upstream WebJack decoder also receives arbitrary raw bytes');
+  assert.equal(F.bits([72],F.PREAMBLE_BITS,1,1).at(-1),0,'final tone is LOW');
+  assert.equal(F.bits([72],F.PREAMBLE_BITS,1,1).at(-2),1,'penultimate tone is HIGH');
+  assert.equal(F.bits([72],F.MOBILE_PREAMBLE_BITS).at(-1),1,
+    'Arduino mode must not inherit the browser-only LOW terminator');
+  console.log('PASS: raw binary and original Arduino framing remain intact');
+})().catch(error=>{console.error(error);process.exitCode=1});

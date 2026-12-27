@@ -13,6 +13,7 @@ jobs:
       - run: node tests/independent-fsk-decode.cjs
       - run: node tests/receiver-sync.cjs
       - run: node tests/browser-interaction.cjs
+      - run: node tests/mobile-startup.cjs
   firmware:
     runs-on: ubuntu-latest
     steps:

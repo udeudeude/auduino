@@ -104,6 +104,7 @@ const cases=[
   {name:'slower recording clock',scale:1.006,lead:19},
   {name:'faster recording clock',scale:.994,lead:113},
 ];
+if(require.main===module){
 for(const bytes of [[72,69,76,76,79],[0,255,85,170,1,128],Array.from({length:256},(_,i)=>i)]){
   for(const {name,...settings} of cases){
     const actual=receive(channel(F.samples(bytes),settings));
@@ -117,3 +118,6 @@ for(const bytes of [[72,69,76,76,79],[0,255,85,170,1,128],Array.from({length:256
   }
 }
 console.log('PASS: 24 autonomous acquisition and independent square-wave interoperability tests');
+
+}
+module.exports={receive,channel};

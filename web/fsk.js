@@ -4,9 +4,14 @@
 (function(root){
 'use strict';
 const RATE=44100, BAUD=1225, SAMPLES_PER_BIT=36;
-// 40 ms mark preamble matches WebJack and NeoCat; the 5 ms mark trailer
-// matches NeoCat and leaves audio after the last byte's stop bit.
+// The 40 ms preamble is NeoCat/WebJack's reference waveform. A longer preamble
+// is valid SoftModem carrier: the original Arduino receiver waits for the first
+// LOW start bit, so prolonged HIGH carrier does not alter byte framing.
 const PREAMBLE_BITS=Math.ceil(BAUD*0.040);
+// Mobile audio paths can lose samples while the output wakes up. Keep the first
+// byte behind a 250 ms HIGH carrier, not silence, to tolerate initial clipping.
+// This is a conservative engineering guard, NOT a measured iOS cutoff.
+const MOBILE_PREAMBLE_BITS=Math.ceil(BAUD*0.250);
 const POSTAMBLE_BITS=Math.ceil(BAUD*0.005);
 function bits(bytes,preamble=PREAMBLE_BITS,postamble=POSTAMBLE_BITS){
   if(!Number.isInteger(preamble)||preamble<1||preamble>4096)throw Error('Invalid preamble');
@@ -49,7 +54,7 @@ function wav(bytes,preamble=PREAMBLE_BITS,amplitude=0.22,postamble=POSTAMBLE_BIT
   for(let i=0;i<pcm.length;i++)view.setInt16(44+i*2,pcm[i],true);
   return buffer;
 }
-const api={RATE,BAUD,SAMPLES_PER_BIT,PREAMBLE_BITS,POSTAMBLE_BITS,bits,samples,wav};
+const api={RATE,BAUD,SAMPLES_PER_BIT,PREAMBLE_BITS,MOBILE_PREAMBLE_BITS,POSTAMBLE_BITS,bits,samples,wav};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 else root.AuduinoFSK=api;
 })(typeof window!=='undefined'?window:this);

@@ -22,12 +22,12 @@ vm.runInNewContext(js,{document,URL:url,Blob,window:{addEventListener(type,handl
   const playingUrl=player.src,sourceChanges=changes;
   elements.message.value='OTHER';
   elements.download.onclick();
-  assert.equal(created.get(playingUrl).size,F.wav([72,69,76,76,79]).byteLength);
+  assert.equal(created.get(playingUrl).size,F.wav([72,69,76,76,79],F.MOBILE_PREAMBLE_BITS).byteLength);
   assert.equal(downloads.length,1);
   assert.equal(downloads[0].name,'auduino-packet.wav');
   assert.deepEqual(
     new Uint8Array(await created.get(downloads[0].href).arrayBuffer()),
-    new Uint8Array(F.wav([79,84,72,69,82])),
+    new Uint8Array(F.wav([79,84,72,69,82],F.MOBILE_PREAMBLE_BITS)),
     'saved WAV contains newly requested bytes, not the playing packet'
   );
   assert.notEqual(downloads[0].href,playingUrl,'download has independent URL');

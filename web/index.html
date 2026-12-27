@@ -7,7 +7,7 @@
 <p><label for="volume">Signal amplitude</label> <input id="volume" type="range" min="0.03" max="0.7" step="0.01" value="0.22"></p>
 <p>Status: <output id="status" aria-live="polite">Ready</output></p>
 <audio id="player" controls preload="none"></audio>
-<p><small>1225 bits/s · 4900/7350 Hz · 8 data bits, no parity, 1 stop bit · 49-bit (40 ms) preamble · 7-bit (5.7 ms) mark trailer. Use the documented SoftModem input circuit. Start with low device headphone volume. Actual reception remains to be tested on hardware.</small></p>
+<p><small>1225 bits/s · 4900/7350 Hz · 8 data bits, no parity, 1 stop bit · 250 ms mark startup guard (original WebJack/NeoCat use 40 ms) · 5.7 ms mark trailer. The additional carrier leaves the original SoftModem byte framing unchanged but has not been proven on an iPad. Use the documented SoftModem input circuit. Start with low device headphone volume. Actual reception remains to be tested on hardware.</small></p>
 <p><a href="https://github.com/udeudeude/auduino/blob/main/docs/circuit.md">Circuit and instructions</a></p>
 <script src="fsk.js"></script><script>
 (function(){
@@ -20,7 +20,9 @@ function packet(){
  for(let i=0;i<message.length;i++){const c=message.charCodeAt(i);if(c>127)throw Error('Use ASCII characters');bytes.push(c);}
  if(!bytes.length)throw Error('Enter a message');
  const amplitude=Number(document.getElementById('volume').value);
- return {bytes,blob:new Blob([AuduinoFSK.wav(bytes,undefined,amplitude)],{type:'audio/wav'})};
+ // Mobile startup guard is a longer HIGH carrier, never extra bytes or padding.
+ // This keeps the wire format compatible with unmodified arms22 SoftModem RX.
+ return {bytes,blob:new Blob([AuduinoFSK.wav(bytes,AuduinoFSK.MOBILE_PREAMBLE_BITS,amplitude)],{type:'audio/wav'})};
 }
 document.getElementById('send').onclick=async()=>{
  let current;

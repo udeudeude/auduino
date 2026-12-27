@@ -36,6 +36,7 @@ jobs:
           node tests/upstream-webjack-decode.cjs /tmp/webjack-decoder.js
       - run: node tests/mobile-startup.cjs
       - run: node tests/offline-shell.cjs
+      - run: node tests/offline-readiness.cjs
   firmware:
     runs-on: ubuntu-latest
     steps:

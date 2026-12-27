@@ -164,15 +164,42 @@ window.addEventListener('pagehide',()=>{
    label.textContent='Offline restart unavailable here (iOS Safari requires 11.3+ and HTTPS). The loaded page can still send.';
    return;
  }
+ // ready can describe an older surviving worker while the current installation
+ // has failed or is still pending. Confirm ALL assets in this release's cache.
+ const expectedCache='auduino-shell-v16';
+ const requiredAssets=['./','./index.html','./fsk.js','./manifest.webmanifest'];
+ let verified=false;
+ const watchdog=setTimeout(function(){
+   if(!verified)label.textContent='Offline setup pending. Stay online and reload before disconnecting.';
+ },8000);
+ function verifyCurrentShell(){
+   if(typeof caches==='undefined'||typeof caches.keys!=='function')
+     return Promise.reject(Error('Cache Storage is unavailable'));
+   return caches.keys().then(function(names){
+     if(names.indexOf(expectedCache)===-1)throw Error('Current cache not installed');
+     return caches.open(expectedCache);
+   }).then(function(cache){
+     return Promise.all(requiredAssets.map(function(asset){
+       return cache.match(new URL(asset,location.href)).then(function(response){
+         if(!response)throw Error('Missing offline asset: '+asset);
+       });
+     }));
+   });
+ }
  navigator.serviceWorker.register('./sw.js')
-   .then(()=>navigator.serviceWorker.ready)
-   .then(()=>{
+   .then(function(){return navigator.serviceWorker.ready;})
+   .then(verifyCurrentShell)
+   .then(function(){
+     verified=true;clearTimeout(watchdog);
      const standalone=Boolean(navigator.standalone)||
        (typeof window.matchMedia==='function'&&window.matchMedia('(display-mode: standalone)').matches);
      label.textContent=standalone?
        'Offline ready in this Home Screen app while storage is retained.':
        'Offline ready in this browser. After adding to Home Screen, open the app online once.';
    })
-   .catch(()=>{label.textContent='Offline caching failed. Reconnect and reload.';});
+   .catch(function(){
+     verified=true;clearTimeout(watchdog);
+     label.textContent='Offline not ready. Reconnect and reload to complete caching.';
+   });
 })();
 </script></body></html>

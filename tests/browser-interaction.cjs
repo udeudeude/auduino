@@ -83,6 +83,24 @@ vm.runInNewContext(js,{document,URL:url,Blob,window:{addEventListener(type,handl
   assert.equal(elements.status.textContent,'Playing encoded packet','normal Play must exit calibration mode');
   player.onended();
   assert.equal(elements.status.textContent,'Packet complete','subsequent normal packet must use packet status');
+  // Changing receivers must stop any actively transmitted packet. Otherwise
+  // the UI can claim WebJack while sending Arduino's incompatible 307-bit guard.
+  await elements.send.onclick();
+  assert(player.playing,'packet active before receiver switch');
+  elements.receiver.value='webjack';
+  elements.receiver.onchange();
+  assert.equal(player.playing,false,'receiver change must abort old waveform');
+  assert.equal(player.currentTime,0);
+  assert.match(elements.status.textContent,/WebJack mode/);
+  player.onended(); // Stale completion from the aborted packet.
+  assert.match(elements.status.textContent,/WebJack mode/,
+    'stale ended event must not conceal receiver change');
+  await elements.send.onclick();
+  assert(player.playing,'new receiver can transmit after switching');
+  elements.receiver.value='arduino';
+  elements.receiver.onchange();
+  assert.equal(player.playing,false,'reverse switch also stops playback');
+  assert.match(elements.status.textContent,/Arduino mode/);
   pagehide();
   assert(revoked.includes(playingUrl),'clean up playback URL on pagehide');
   assert(revoked.includes(downloads[0].href),'clean up temporary download URL on pagehide');

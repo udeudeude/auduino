@@ -13,13 +13,18 @@ const PREAMBLE_BITS=Math.ceil(BAUD*0.040);
 // This is a conservative engineering guard, NOT a measured iOS cutoff.
 const MOBILE_PREAMBLE_BITS=Math.ceil(BAUD*0.250);
 const POSTAMBLE_BITS=Math.ceil(BAUD*0.005);
+// Original WebJack streaming decoder flushes its last byte only after a tone
+// transition. A single HIGH push symbol followed by one LOW termination symbol
+// is used for the browser receiver. This must not alter Arduino SoftModem mode.
+const WEBJACK_POSTAMBLE_BITS=1, WEBJACK_TERMINATOR_BITS=1;
 // Test three bounded signal levels against the receiver's analogue threshold.
 // Percentages describe PCM full scale, not an assured headphone voltage.
 const CALIBRATION_LEVELS=Object.freeze([0.22,0.45,0.68]);
 const CALIBRATION_GAP_SAMPLES=RATE*2; // Allow the Uno's three LED flashes to finish.
-function bits(bytes,preamble=PREAMBLE_BITS,postamble=POSTAMBLE_BITS){
+function bits(bytes,preamble=PREAMBLE_BITS,postamble=POSTAMBLE_BITS,terminator=0){
   if(!Number.isInteger(preamble)||preamble<1||preamble>4096)throw Error('Invalid preamble');
   if(!Number.isInteger(postamble)||postamble<1||postamble>4096)throw Error('Invalid postamble');
+  if(!Number.isInteger(terminator)||terminator<0||terminator>1)throw Error('Invalid terminator');
   const out=Array(preamble).fill(1);
   for(const b of bytes){
     if(!Number.isInteger(b)||b<0||b>255)throw Error('Invalid byte');
@@ -28,11 +33,12 @@ function bits(bytes,preamble=PREAMBLE_BITS,postamble=POSTAMBLE_BITS){
     out.push(1);
   }
   for(let i=0;i<postamble;i++)out.push(1);
+  for(let i=0;i<terminator;i++)out.push(0);
   return out;
 }
-function samples(bytes,preamble=PREAMBLE_BITS,amplitude=0.22,postamble=POSTAMBLE_BITS){
+function samples(bytes,preamble=PREAMBLE_BITS,amplitude=0.22,postamble=POSTAMBLE_BITS,terminator=0){
   if(!(amplitude>0&&amplitude<=0.8))throw Error('Invalid amplitude');
-  const sequence=bits(bytes,preamble,postamble);
+  const sequence=bits(bytes,preamble,postamble,terminator);
   const pcm=new Int16Array(sequence.length*SAMPLES_PER_BIT);
   let phase=0, index=0;
   for(const bit of sequence){
@@ -57,8 +63,8 @@ function wavFromSamples(pcm){
   for(let i=0;i<pcm.length;i++)view.setInt16(44+i*2,pcm[i],true);
   return buffer;
 }
-function wav(bytes,preamble=PREAMBLE_BITS,amplitude=0.22,postamble=POSTAMBLE_BITS){
-  return wavFromSamples(samples(bytes,preamble,amplitude,postamble));
+function wav(bytes,preamble=PREAMBLE_BITS,amplitude=0.22,postamble=POSTAMBLE_BITS,terminator=0){
+  return wavFromSamples(samples(bytes,preamble,amplitude,postamble,terminator));
 }
 // A single user-initiated audio playback avoids a second iOS gesture to start
 // subsequent calibration levels. Every stage contains a fresh carrier and the
@@ -73,7 +79,7 @@ function calibrationWav(bytes){
   waves.forEach((wave,i)=>joined.set(wave,i*stride));
   return wavFromSamples(joined);
 }
-const api={RATE,BAUD,SAMPLES_PER_BIT,PREAMBLE_BITS,MOBILE_PREAMBLE_BITS,POSTAMBLE_BITS,CALIBRATION_LEVELS,CALIBRATION_GAP_SAMPLES,bits,samples,wav,calibrationWav,calibrationStepSeconds};
+const api={RATE,BAUD,SAMPLES_PER_BIT,PREAMBLE_BITS,MOBILE_PREAMBLE_BITS,POSTAMBLE_BITS,WEBJACK_POSTAMBLE_BITS,WEBJACK_TERMINATOR_BITS,CALIBRATION_LEVELS,CALIBRATION_GAP_SAMPLES,bits,samples,wav,calibrationWav,calibrationStepSeconds};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 else root.AuduinoFSK=api;
 })(typeof window!=='undefined'?window:this);

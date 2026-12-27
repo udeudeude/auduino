@@ -14,6 +14,7 @@ jobs:
       - run: node tests/receiver-sync.cjs
       - run: node tests/browser-interaction.cjs
       - run: node tests/mobile-startup.cjs
+      - run: node tests/offline-shell.cjs
   firmware:
     runs-on: ubuntu-latest
     steps:

@@ -73,3 +73,18 @@ its 250 ms startup guard are unchanged.** The upstream decoder is tested at
 4096- and 8192-sample callback sizes, including simulated initial audio loss,
 and with long binary payloads. This avoids a demonstrated software failure,
 but is not evidence of physical microphone or Arduino reception.
+
+## Receipt proof timing and its limits
+
+The Uno's three-flash `HELLO` proof now requires each successive received
+byte to be processed within **25 milliseconds** of the previous one. At
+1225 bits per second with 8N1 framing, consecutive bytes nominally take
+**8.16 milliseconds** each; the former 250-millisecond allowance could
+wrongly combine five separate 100-millisecond-spaced fragments into a
+successful-looking receipt. The updated test reproduces that false positive
+and checks normal, buffered, boundary, and timer-rollover behavior.
+
+This is a better *diagnostic*, not an authenticated packet protocol: the
+original SoftModem streams raw bytes without packet boundaries, integrity
+checks, or a guarantee against accidental `HELLO` substrings. Hardware
+verification is still necessary. Waveform framing and WebJack remain unchanged.

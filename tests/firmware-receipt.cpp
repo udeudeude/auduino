@@ -46,5 +46,17 @@ int main() {
   assert(!rolled.led(static_cast<uint32_t>(wrapStart + 156U)));
   assert(rolled.led(static_cast<uint32_t>(wrapStart + 276U)));
 
-  std::cout << "PASS: exact 5-byte receipts, noise rejection, frame gap, repeat packets, three non-blocking pulses, clock wrap\n";
+
+  // A byte takes ~8.16ms at 1225 baud (8N1). The former 250ms timeout
+  // incorrectly certified "HELLO" assembled from 100ms-spaced fragments.
+  // These cases exercise the actual hardware-independent receipt detector,
+  // not an independent reimplementation of its matcher.
+  ReceiptProof immediate, boundary, fragmented, scattered, rolledFragmented;
+  assert(stream(immediate, "HELLO", 1000, 0) == 1);  // Buffered bytes drained at once
+  assert(stream(boundary, "HELLO", 1000, 25) == 1); // Inclusive 25ms bound
+  assert(stream(fragmented, "HELLO", 1000, 26) == 0);
+  assert(stream(scattered, "HELLO", 1000, 100) == 0);
+  assert(stream(rolledFragmented, "HELLO", wrapStart, 100) == 0);
+  assert(stream(delayed, "HELLO", 900, 9) == 1); // Recovery after stale fragment
+  std::cout << "PASS: exact receipts, noise rejection, tightened inter-byte timing, fragmented data, three pulses, clock wrap\n";
 }

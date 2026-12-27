@@ -68,3 +68,15 @@ transmit at the newly displayed percentage. The device's physical headphone
 volume is a separate control and must still be set cautiously. This behavior
 prevents a false safety impression that lowering the on-screen slider lowers
 an already-playing modem tone.
+
+## Diagnostic receipt gap (25 milliseconds)
+
+The built-in LED confirmation is deliberately stricter than a loose
+character-sequence match. Each received `HELLO` character must follow the
+previous within **25 ms**, roughly three times a complete 1225-baud/8N1
+byte period (**8.16 ms**). The previous 250 ms per-character timeout could
+merge intermittent corrupt or disconnected byte fragments into an apparently
+successful physical receive test. Tests now exercise 25 ms versus 26 ms gaps,
+100 ms-spaced false positives, instant receive-buffer draining, and clock
+wraparound. This does not add framing or checksums to the signal: a five-byte
+raw stream cannot by itself prove cable integrity or packet origin.

@@ -52,7 +52,8 @@ for(const bytes of [[72,69,76,76,79],[0,255,85,170,1,128]]){
   ];
   const base=frame(bytes,F.PREAMBLE_BITS,1);
   // A single LOW push bit triggers a transition to flush the last HIGH run.
-  const low=F.samples([0],1,.45,1).subarray(0,36);
+  const low=new Int16Array(36);
+  for(let i=0;i<36;i++)low[i]=Math.round(0.45*32767*Math.sin(2*Math.PI*4900*i/44100));
   const padded=new Int16Array(base.length+low.length);
   padded.set(base);padded.set(low,base.length);cases[2][1]=padded;
   for(const [name,pcm] of cases){

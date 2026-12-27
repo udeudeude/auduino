@@ -19,7 +19,7 @@ const POSTAMBLE_BITS=Math.ceil(BAUD*0.005);
 const WEBJACK_POSTAMBLE_BITS=1, WEBJACK_TERMINATOR_BITS=1;
 // A LOW-frequency wake-up tone absorbs mobile playback startup loss without
 // extending WebJack's strictly bounded HIGH acquisition carrier (12..69 bits).
-const WEBJACK_WAKE_BITS=Math.ceil(BAUD*0.250);
+const WEBJACK_WAKE_BITS=Math.ceil(BAUD*0.350);
 // Test three bounded signal levels against the receiver's analogue threshold.
 // Percentages describe PCM full scale, not an assured headphone voltage.
 const CALIBRATION_LEVELS=Object.freeze([0.22,0.45,0.68]);

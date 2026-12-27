@@ -90,9 +90,7 @@ async function browserWav(message){
       (F.WEBJACK_WAKE_BITS+F.PREAMBLE_BITS+expected.length*10+F.WEBJACK_POSTAMBLE_BITS+F.WEBJACK_TERMINATOR_BITS)*36);
     for(const clippedMs of [0,75,150,220]){
       const clipped=actual.subarray(Math.round(44100*clippedMs/1000));
-      const observations=[8192,4096,2048].map(chunk=>({chunk,bytes:listen(clipped,chunk)}));
-      console.log('WebJack startup clip '+clippedMs+'ms:',JSON.stringify(observations));
-      assert.deepEqual(observations[0].bytes,expected,
+      assert.deepEqual(listen(clipped),expected,
         'unmodified upstream WebJack must receive full packet with '+clippedMs+' ms missing from start');
     }
     const unguarded=F.samples(expected,F.PREAMBLE_BITS,.45,

@@ -54,7 +54,7 @@ function isHigh(pcm,bit){
  return energy(pcm,start,7350)>energy(pcm,start,4900);
 }
 function markRun(pcm){
- for(let bit=0;bit<400;bit++){
+ for(let bit=0;bit<600;bit++){
   const start=bit*36;
   assert(start+36<=pcm.length,'start bit not found');
   if(energy(pcm,start,4900)>energy(pcm,start,7350))return bit;
@@ -78,7 +78,7 @@ async function actual(){
  assert.equal(elems.check.disabled,true,'Arduino-only diagnostic disabled in browser mode');
  await elems.send.onclick();
  const webjack=await actual();
- assert.equal(F.WEBJACK_WAKE_BITS,307,'250 ms LOW mobile wake-up');
+ assert.equal(F.WEBJACK_WAKE_BITS,429,'350 ms LOW mobile wake-up');
  for(let bit=0;bit<F.WEBJACK_WAKE_BITS;bit++)
   assert(!isHigh(webjack,bit),'wake-up must be LOW at bit '+bit);
  for(let bit=F.WEBJACK_WAKE_BITS;bit<F.WEBJACK_WAKE_BITS+49;bit++)
@@ -105,6 +105,6 @@ async function actual(){
  assert.equal(elems.check.disabled,false);
  await elems.send.onclick();
  assert.equal(markRun(await actual()),307,'switching back restores guard');
- console.log('PASS: real browser + WAV preserve WebJack 49-bit carrier after 307-bit LOW wake-up');
+ console.log('PASS: real browser + WAV preserve WebJack 49-bit carrier after 429-bit LOW wake-up');
  console.log('PASS: independent audio decode, compatibility limits, receiver switching and diagnostic isolation');
 })().catch(e=>{console.error(e);process.exitCode=1});

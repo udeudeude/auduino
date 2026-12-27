@@ -78,6 +78,7 @@ async function browserWav(message){
 }
 (async()=>{
   const cases=[
+    ['H',[72]],
     ['HELLO',[72,69,76,76,79]],
     ['Auduino',[65,117,100,117,105,110,111]]
   ];
@@ -100,6 +101,14 @@ async function browserWav(message){
     console.log('PASS: original WebJack decoder received exact '+message+' even after 220ms startup clipping');
   }
   const binary=[0,255,85,170,1,128];
+  for(const data of [[0],[255],binary]){
+    const guarded=F.samples(data,F.PREAMBLE_BITS,.45,
+      F.WEBJACK_POSTAMBLE_BITS,F.WEBJACK_TERMINATOR_BITS,F.WEBJACK_WAKE_BITS);
+    for(const clippedMs of [0,150,220]){
+      assert.deepEqual(listen(guarded.subarray(Math.round(44100*clippedMs/1000))),data,
+        'real upstream WebJack preserves raw bytes and wake guard after '+clippedMs+'ms clipping');
+    }
+  }
   assert.deepEqual(listen(F.samples(binary,F.PREAMBLE_BITS,.45,
     F.WEBJACK_POSTAMBLE_BITS,F.WEBJACK_TERMINATOR_BITS)),binary,
     'unmodified upstream WebJack decoder also receives arbitrary raw bytes');

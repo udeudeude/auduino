@@ -18,13 +18,18 @@ assert.equal(F.calibrationStepSeconds(message),stride/F.RATE);
 assert.equal(data.getUint32(40,true),stride*stages.length*2);
 for(let stage=0;stage<stages.length;stage++){
  const pcm=new Int16Array(period);
- let peak=0;
+ let peak=0, energy=0;
  for(let i=0;i<period;i++){
   const n=data.getInt16(44+(stage*stride+i)*2,true);
   pcm[i]=n;
   peak=Math.max(peak,Math.abs(n)/32767);
+  energy+=(n/32767)**2;
  }
- assert(Math.abs(peak-stages[stage])<.001,'PCM peak calibrated at '+stage);
+ // These tones have 6 or 9 samples per cycle; sampled peaks need not reach
+ // the analytic sine amplitude. RMS is exactly predictable over full symbols.
+ assert(peak<=stages[stage]+.0001&&peak>stages[stage]*.90,'PCM peak bound '+stage);
+ const rms=Math.sqrt(energy/period);
+ assert(Math.abs(rms-stages[stage]/Math.sqrt(2))<.0002,'PCM RMS calibrated at '+stage);
  for(let i=period;i<stride;i++)
   assert.equal(data.getInt16(44+(stage*stride+i)*2,true),0,'silent observation gap');
  const actual=receive(channel(pcm,{lead:29,scale:1.002,gain:.3,noise:55}));

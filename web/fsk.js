@@ -1,0 +1,47 @@
+/* Auduino offline FSK encoder. Original implementation based on the documented
+ * SoftModem framing: 1225 baud, 4900/7350 Hz, 8N1, least-significant bit first.
+ * No upstream code copied. */
+(function(root){
+'use strict';
+const RATE=44100, BAUD=1225, SAMPLES_PER_BIT=36;
+function bits(bytes,preamble=40){
+  const out=Array(preamble).fill(1);
+  for(const b of bytes){
+    if(!Number.isInteger(b)||b<0||b>255)throw Error('Invalid byte');
+    out.push(0);
+    for(let i=0;i<8;i++)out.push((b>>i)&1);
+    out.push(1);
+  }
+  out.push(1);
+  return out;
+}
+function samples(bytes,preamble=40,amplitude=0.22){
+  if(!(amplitude>0&&amplitude<=0.8))throw Error('Invalid amplitude');
+  const sequence=bits(bytes,preamble);
+  const pcm=new Int16Array(sequence.length*SAMPLES_PER_BIT);
+  let phase=0, index=0;
+  for(const bit of sequence){
+    const step=2*Math.PI*(bit?7350:4900)/RATE;
+    for(let j=0;j<SAMPLES_PER_BIT;j++){
+      pcm[index++]=Math.round(Math.sin(phase)*amplitude*32767);
+      phase+=step;
+      if(phase>=2*Math.PI)phase-=2*Math.PI;
+    }
+  }
+  return pcm;
+}
+function wav(bytes,preamble=40,amplitude=0.22){
+  const pcm=samples(bytes,preamble,amplitude);
+  const buffer=new ArrayBuffer(44+pcm.length*2);
+  const view=new DataView(buffer);
+  function str(offset,s){for(let i=0;i<s.length;i++)view.setUint8(offset+i,s.charCodeAt(i));}
+  str(0,'RIFF');view.setUint32(4,36+pcm.length*2,true);str(8,'WAVE');
+  str(12,'fmt ');view.setUint32(16,16,true);view.setUint16(20,1,true);
+  view.setUint16(22,1,true);view.setUint32(24,RATE,true);
+  view.setUint32(28,RATE*2,true);view.setUint16(32,2,true);
+  view.setUint16(34,16,true);str(36,'data');view.setUint32(40,pcm.length*2,true);
+  for(let i=0;i<pcm.length;i++)view.setInt16(44+i*2,pcm[i],true);
+  return buffer;
+}
+root.AuduinoFSK={RATE,BAUD,SAMPLES_PER_BIT,bits,samples,wav};
+})(typeof module!=='undefined'&&module.exports?module.exports:window);

@@ -31,3 +31,20 @@ Verify a documented audio-output-to-Arduino receive circuit on a breadboard, wit
 ## Status
 
 A software transmitter and independent regression test are implemented. Run `node tests/independent-fsk-decode.cjs` and `node tests/receiver-sync.cjs` from the repository root. The Arduino sketch now gives **three non-blocking LED flashes only for the exact received bytes `HELLO`**; incidental or corrupted bytes no longer falsely look like a successful first connection. `tests/firmware-receipt.cpp` verifies the receipt detector and flash timing. GitHub Actions also compiles the sketch for Arduino Uno. The browser now uses a **250 ms HIGH-carrier startup guard** to withstand simulated initial playback loss; the encoder's 40 ms NeoCat/WebJack reference mode is preserved. Run `node tests/mobile-startup.cjs` to test clipped browser-generated WAV samples with an independent receiver. Actual Arduino hardware communication and mobile-browser playback have **not** yet been verified.
+
+## Offline browser operation
+
+The transmitter includes an installable offline application shell. Host the **whole
+`web/` directory** together over HTTPS, open `index.html` once while online,
+and wait for the page to report **Offline ready**. Safari's **Add to Home Screen**
+provides a convenient launcher. Later, both packet creation and WAV playback
+work without network access. Loading `file://` directly cannot install
+a service worker.
+
+The device/browser can eventually evict stored website data; offline readiness
+is not a promise of permanent retention. A full app-shell update requires a
+new `CACHE_NAME` in `web/sw.js`. Test simulated offline operation using
+`node tests/offline-shell.cjs`; actual older-iPad offline playback is still
+unverified.
+
+The change affects web delivery, **not** the SoftModem byte protocol.

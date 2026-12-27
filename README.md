@@ -52,6 +52,10 @@ unverified.
 
 The change affects web delivery, **not** the SoftModem byte protocol.
 
+**Receiver switching now interrupts any active transmission**, rather than leaving a long Arduino waveform playing while the interface reports WebJack mode. Playback completion events from an aborted packet are ignored. Test with `node tests/browser-interaction.cjs`.
+
 ## Electrical level check (no extra gear)
 
 The original SoftModem instructions give a comparator threshold **0.20 V above midpoint for the 5 V example**, but **0.30 V above midpoint for the 3.3 V example**; their generic formula and 5 V number disagree. Auduino previously defaulted to 22% digital level, which can be below this threshold even when every digital protocol test passes. **Play packet** now starts at 45%. **Check signal levels** sends the fixed `HELLO` three times at 22%, 45%, then 68%, with silence between them: watch for the firmware's three LED flashes, and gradually adjust physical headphone volume if required. Slider percentages are **not** measured volts. A damaged or incorrectly wired input will not be fixed by increasing the digital level. See [circuit and calibration](docs/circuit.md) and the new independent `tests/comparator-calibration.cjs` regression. No physical reception has yet been verified.
+
+`node tests/softmodem-comparator.cjs` goes beyond frequency-correlation decoding: it independently models the original SoftModem analog comparator's falling edges and 4-microsecond Timer2 receive decisions from the actual generated waveform. It demonstrates both successful byte recovery and plausible analog failures, including conditions where even the highest calibration level cannot decode. **All voltages and channel effects in this test are hypothetical**, not bench measurements. See [the electrical analysis](docs/circuit.md#Adversarial-analog-comparator-receive-model).

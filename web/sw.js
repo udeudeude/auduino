@@ -1,6 +1,6 @@
 /* Auduino offline application shell. Bump version on every release. */
 'use strict';
-const CACHE_NAME='auduino-shell-v10';
+const CACHE_NAME='auduino-shell-v11';
 const SHELL=['./','./index.html','./fsk.js','./manifest.webmanifest'];
 const scope=new URL(self.registration.scope);
 const shellPaths=new Set(SHELL.map(path=>new URL(path,scope).pathname));

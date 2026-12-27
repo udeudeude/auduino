@@ -24,6 +24,8 @@ const WEBJACK_POSTAMBLE_BITS=1, WEBJACK_TERMINATOR_BITS=1;
 // Keep a final LOW run so the true 49-bit HIGH acquisition carrier is intact.
 const WEBJACK_WAKE_BITS=Math.ceil(BAUD*0.350);
 const WEBJACK_WAKE_BURST_BITS=4;
+const WEBJACK_FRAME_BYTES=32;
+const WEBJACK_INTERFRAME_WAKE_BITS=64; // 52 ms of bounded-tone reacquisition.
 // Test three bounded signal levels against the receiver's analogue threshold.
 // Percentages describe PCM full scale, not an assured headphone voltage.
 const CALIBRATION_LEVELS=Object.freeze([0.22,0.45,0.68]);
@@ -83,6 +85,31 @@ function wavFromSamples(pcm){
 function wav(bytes,preamble=PREAMBLE_BITS,amplitude=0.22,postamble=POSTAMBLE_BITS,terminator=0,wake=0,wakePattern='low'){
   return wavFromSamples(samples(bytes,preamble,amplitude,postamble,terminator,wake,wakePattern));
 }
+// The original WebJack decoder can silently lose symbol alignment on longer
+// byte streams. Reacquire at most every 32 bytes. Frames contain only original
+// 8N1 data; the bounded alternating wake cannot impersonate a 12-bit carrier.
+// All frames play as one WAV, so older iOS needs only one playback gesture.
+// The generic encoder and Arduino-mode waveform remain unchanged.
+function webjackSamples(bytes,amplitude=0.45){
+  const payload=Array.from(bytes);
+  const frames=[];
+  let total=0;
+  for(let offset=0;offset<payload.length;offset+=WEBJACK_FRAME_BYTES){
+    const wake=offset===0?WEBJACK_WAKE_BITS:WEBJACK_INTERFRAME_WAKE_BITS;
+    const frame=samples(payload.slice(offset,offset+WEBJACK_FRAME_BYTES),
+      PREAMBLE_BITS,amplitude,WEBJACK_POSTAMBLE_BITS,
+      WEBJACK_TERMINATOR_BITS,wake,'bursts');
+    frames.push(frame);
+    total+=frame.length;
+  }
+  const joined=new Int16Array(total);
+  let position=0;
+  for(const frame of frames){joined.set(frame,position);position+=frame.length;}
+  return joined;
+}
+function webjackWav(bytes,amplitude=0.45){
+  return wavFromSamples(webjackSamples(bytes,amplitude));
+}
 // A single user-initiated audio playback avoids a second iOS gesture to start
 // subsequent calibration levels. Every stage contains a fresh carrier and the
 // unchanged raw HELLO bytes, followed by a two-second silent observation gap.
@@ -96,7 +123,7 @@ function calibrationWav(bytes){
   waves.forEach((wave,i)=>joined.set(wave,i*stride));
   return wavFromSamples(joined);
 }
-const api={RATE,BAUD,SAMPLES_PER_BIT,PREAMBLE_BITS,MOBILE_PREAMBLE_BITS,POSTAMBLE_BITS,WEBJACK_POSTAMBLE_BITS,WEBJACK_TERMINATOR_BITS,WEBJACK_WAKE_BITS,WEBJACK_WAKE_BURST_BITS,CALIBRATION_LEVELS,CALIBRATION_GAP_SAMPLES,bits,samples,wav,calibrationWav,calibrationStepSeconds};
+const api={RATE,BAUD,SAMPLES_PER_BIT,PREAMBLE_BITS,MOBILE_PREAMBLE_BITS,POSTAMBLE_BITS,WEBJACK_POSTAMBLE_BITS,WEBJACK_TERMINATOR_BITS,WEBJACK_WAKE_BITS,WEBJACK_WAKE_BURST_BITS,WEBJACK_FRAME_BYTES,WEBJACK_INTERFRAME_WAKE_BITS,CALIBRATION_LEVELS,CALIBRATION_GAP_SAMPLES,bits,samples,wav,webjackSamples,webjackWav,calibrationWav,calibrationStepSeconds};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 else root.AuduinoFSK=api;
 })(typeof window!=='undefined'?window:this);

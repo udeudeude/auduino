@@ -116,6 +116,41 @@ async function browserWav(message){
     }
     console.log('PASS: original WebJack decoder received exact '+message+' even after 340ms startup clipping');
   }
+  // The unmodified upstream decoder silently corrupts 60-byte streams
+  // (first error near byte 43) despite accepting short HELLO packets.
+  // Test the ACTUAL browser controller and decoded bytes, not only an ideal
+  // symbol stream. Multiple 32-byte WebJack frames must arrive in order.
+  for(const message of ['A'.repeat(60),
+    Array.from({length:60},(_,i)=>String.fromCharCode(65+i%26)).join('')]){
+    const expected=Array.from(message,c=>c.charCodeAt(0));
+    const unframed=F.samples(expected,F.PREAMBLE_BITS,.45,
+      F.WEBJACK_POSTAMBLE_BITS,F.WEBJACK_TERMINATOR_BITS,
+      F.WEBJACK_WAKE_BITS,'bursts');
+    assert.notDeepEqual(listen(unframed),expected,
+      'original WebJack must expose the long-stream corruption regression');
+    const actual=await browserWav(message);
+    const first=(F.WEBJACK_WAKE_BITS+F.PREAMBLE_BITS+
+      F.WEBJACK_FRAME_BYTES*10+F.WEBJACK_POSTAMBLE_BITS+
+      F.WEBJACK_TERMINATOR_BITS)*F.SAMPLES_PER_BIT;
+    const second=(F.WEBJACK_INTERFRAME_WAKE_BITS+F.PREAMBLE_BITS+
+      (expected.length-F.WEBJACK_FRAME_BYTES)*10+
+      F.WEBJACK_POSTAMBLE_BITS+F.WEBJACK_TERMINATOR_BITS)*F.SAMPLES_PER_BIT;
+    assert.equal(actual.length,first+second,
+      'one output WAV contains two complete reacquisition frames');
+    for(const chunkSize of [4096,8192]){
+      for(const clippedMs of [0,220,340]){
+        assert.deepEqual(listen(actual.subarray(Math.round(F.RATE*clippedMs/1000)),chunkSize),
+          expected,'upstream WebJack 60-byte packet: '+chunkSize+
+          '-sample buffers, '+clippedMs+'ms startup loss');
+      }
+    }
+  }
+  for(const data of [Array(60).fill(0),Array(60).fill(255),
+    Array.from({length:60},(_,i)=>i)]){
+    assert.deepEqual(listen(F.webjackSamples(data),8192),data,
+      'original WebJack also decodes the segmented binary bytes');
+  }
+  console.log('PASS: upstream WebJack receives long browser packets and 60-byte binary data');
   const binary=[0,255,85,170,1,128];
   for(const data of [[0],[255],binary]){
     const guarded=F.samples(data,F.PREAMBLE_BITS,.45,

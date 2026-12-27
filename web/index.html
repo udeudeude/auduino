@@ -5,7 +5,7 @@
 <label for="message">Message (ASCII)</label><p><input id="message" type="text" maxlength="60" value="HELLO"></p>
 <p><label for="receiver">Receiver</label> <select id="receiver"><option value="arduino">Arduino SoftModem</option><option value="webjack">WebJack browser</option></select></p>
 <button id="send">Play packet</button><button id="check">Arduino signal check</button><button id="stop">Stop</button><button id="download">Save WAV</button>
-<p><small>Arduino uses a 250 ms startup guard against lost mobile audio. WebJack uses a 350 ms alternating short-tone wake-up sequence followed by its original 40 ms HIGH carrier; its browser decoder rejects excessively long HIGH carriers. WebJack adds a one-bit LOW flush after the mark trailer so its decoder can deliver the final byte. For an Arduino, signal check sends HELLO at 22%, 45%, then 68%, with pauses. Watch for three Arduino LED flashes; start with low headphone volume.</small></p>
+<p><small>Arduino uses a 250 ms startup guard against lost mobile audio. WebJack uses a 350 ms alternating short-tone wake-up sequence followed by its original 40 ms HIGH carrier; its browser decoder rejects excessively long HIGH carriers. WebJack adds a one-bit LOW flush after the mark trailer so its decoder can deliver the final byte. Messages longer than 32 bytes include additional short reacquisition carriers to protect the original WebJack decoder from losing alignment. For an Arduino, signal check sends HELLO at 22%, 45%, then 68%, with pauses. Watch for three Arduino LED flashes; start with low headphone volume.</small></p>
 <p><label for="volume">Signal amplitude</label> <input id="volume" type="range" min="0.03" max="0.7" step="0.01" value="0.45"></p>
 <p>Status: <output id="status" aria-live="polite">Ready</output></p>
 <audio id="player" controls preload="none"></audio>
@@ -27,11 +27,9 @@ function packet(){
  const receiver=document.getElementById('receiver').value;
  if(receiver!=='arduino'&&receiver!=='webjack')throw Error('Unknown receiver');
  const webjack=receiver==='webjack';
- const preamble=webjack?AuduinoFSK.PREAMBLE_BITS:AuduinoFSK.MOBILE_PREAMBLE_BITS;
- const trailer=webjack?AuduinoFSK.WEBJACK_POSTAMBLE_BITS:AuduinoFSK.POSTAMBLE_BITS;
- const terminator=webjack?AuduinoFSK.WEBJACK_TERMINATOR_BITS:0;
- const wake=webjack?AuduinoFSK.WEBJACK_WAKE_BITS:0;
- return {bytes,blob:new Blob([AuduinoFSK.wav(bytes,preamble,amplitude,trailer,terminator,wake,webjack?'bursts':'low')],{type:'audio/wav'})};
+ const audio=webjack?AuduinoFSK.webjackWav(bytes,amplitude):
+   AuduinoFSK.wav(bytes,AuduinoFSK.MOBILE_PREAMBLE_BITS,amplitude);
+ return {bytes,blob:new Blob([audio],{type:'audio/wav'})};
 }
 async function playBlob(blob,calibration){
  const current=++revision;

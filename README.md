@@ -59,3 +59,17 @@ The change affects web delivery, **not** the SoftModem byte protocol.
 The original SoftModem instructions give a comparator threshold **0.20 V above midpoint for the 5 V example**, but **0.30 V above midpoint for the 3.3 V example**; their generic formula and 5 V number disagree. Auduino previously defaulted to 22% digital level, which can be below this threshold even when every digital protocol test passes. **Play packet** now starts at 45%. **Check signal levels** sends the fixed `HELLO` three times at 22%, 45%, then 68%, with silence between them: watch for the firmware's three LED flashes, and gradually adjust physical headphone volume if required. Slider percentages are **not** measured volts. A damaged or incorrectly wired input will not be fixed by increasing the digital level. See [circuit and calibration](docs/circuit.md) and the new independent `tests/comparator-calibration.cjs` regression. No physical reception has yet been verified.
 
 `node tests/softmodem-comparator.cjs` goes beyond frequency-correlation decoding: it independently models the original SoftModem analog comparator's falling edges and 4-microsecond Timer2 receive decisions from the actual generated waveform. It demonstrates both successful byte recovery and plausible analog failures, including conditions where even the highest calibration level cannot decode. **All voltages and channel effects in this test are hypothetical**, not bench measurements. See [the electrical analysis](docs/circuit.md#Adversarial-analog-comparator-receive-model).
+
+## Long-message WebJack compatibility
+
+The pinned original WebJack streaming decoder sometimes silently misreads long
+uninterrupted packets: a 60-character uppercase message can lose alignment near
+byte 43 even in a clean software-generated recording. Auduino now uses **32-byte
+WebJack frames** with a short **64-bit alternating wake-up** between frames, each
+followed by the original 49-bit HIGH preamble. The receiver gets the same raw
+bytes in order without any new envelope or command syntax; all frames are
+concatenated into one playback and one saved WAV. **Arduino SoftModem mode and
+its 250 ms startup guard are unchanged.** The upstream decoder is tested at
+4096- and 8192-sample callback sizes, including simulated initial audio loss,
+and with long binary payloads. This avoids a demonstrated software failure,
+but is not evidence of physical microphone or Arduino reception.

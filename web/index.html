@@ -127,6 +127,23 @@ document.getElementById('download').onclick=()=>{
 document.getElementById('stop').onclick=()=>{
  clearPlayback();status.textContent='Stopped';
 };
+// On older Safari, play() may return void even though the media decoder
+// fails later. A successful call to play() is NOT evidence that WAV audio
+// actually played. Report asynchronous HTMLMediaElement errors and unload
+// the failed source, otherwise users may misdiagnose a functioning cable.
+player.onerror=()=>{
+ if(!active||!player.error)return;
+ // An event queued for a previously unloaded source must not interrupt a
+ // replacement transmission; currentSrc can be empty before media loads.
+ if(player.currentSrc&&playbackUrl&&player.currentSrc!==playbackUrl)return;
+ const code=Number(player.error.code)||0;
+ const reason=code===1?'audio playback was aborted':
+   code===2?'audio media could not load':
+   code===3?'audio decoding failed':
+   code===4?'WAV audio is unsupported by this browser':'unknown audio error';
+ clearPlayback();
+ status.textContent='Playback failed: '+reason+' (media error '+code+').';
+};
 player.onended=()=>{
  // A queued ended event from an earlier source must not stop a new packet.
  if(!active||player.ended===false)return;

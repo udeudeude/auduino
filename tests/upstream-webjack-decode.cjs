@@ -20,6 +20,14 @@ function frame(bytes,preamble,postamble){
   return F.samples(bytes,preamble,.45,postamble);
 }
 function listen(pcm,chunkSize=8192){
+  // Prime WebJack's initial INACTIVE state with a short unrelated low tone.
+  // Without a prior transition its first carrier end is discarded. The warmup
+  // is shorter than the 12-bit minimum preamble, so it cannot impersonate one.
+  const lead=4*36;
+  const mic=new Int16Array(lead+pcm.length);
+  for(let i=0;i<lead;i++)mic[i]=Math.round(0.45*32767*Math.sin(2*Math.PI*4900*i/44100));
+  mic.set(pcm,lead);
+  pcm=mic;
   const received=[];
   const decoder=new sandbox.WebJack.Decoder({
     sampleRate:44100,baud:1225,freqLow:4900,freqHigh:7350,

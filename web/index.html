@@ -84,55 +84,6 @@ window.addEventListener('pagehide',()=>{
 })();
 </script><script>
 (function(){
-const player=document.getElementById('player'),status=document.getElementById('status');
-let playbackUrl=null,revision=0;
-const downloadUrls=new Set();
-function packet(){
- const message=document.getElementById('message').value;
- const bytes=[];
- for(let i=0;i<message.length;i++){const c=message.charCodeAt(i);if(c>127)throw Error('Use ASCII characters');bytes.push(c);}
- if(!bytes.length)throw Error('Enter a message');
- const amplitude=Number(document.getElementById('volume').value);
- // Mobile startup guard is a longer HIGH carrier, never extra bytes or padding.
- // This keeps the wire format compatible with unmodified arms22 SoftModem RX.
- return {bytes,blob:new Blob([AuduinoFSK.wav(bytes,AuduinoFSK.MOBILE_PREAMBLE_BITS,amplitude)],{type:'audio/wav'})};
-}
-document.getElementById('send').onclick=async()=>{
- let current;
- try{
-  const data=packet(); // Invalid input must not interrupt existing playback.
-  current=++revision;
-  player.pause();
-  if(playbackUrl)URL.revokeObjectURL(playbackUrl);
-  playbackUrl=URL.createObjectURL(data.blob);
-  player.src=playbackUrl;
-  status.textContent=data.bytes.length+' bytes encoded';
-  await player.play();
-  if(current===revision)status.textContent='Playing encoded packet';
- }catch(e){if(current===undefined||current===revision)status.textContent=e.message;}
-};
-document.getElementById('download').onclick=()=>{
- try{
-  // Saving audio must not replace the source of an active transmission.
-  const data=packet(),link=document.createElement('a');
-  const href=URL.createObjectURL(data.blob);
-  downloadUrls.add(href);
-  link.href=href;link.download='auduino-packet.wav';link.click();
-  // Safari may complete its download asynchronously; do not revoke immediately.
-  setTimeout(()=>{URL.revokeObjectURL(href);downloadUrls.delete(href);},30000);
- }catch(e){status.textContent=e.message;}
-};
-document.getElementById('stop').onclick=()=>{++revision;player.pause();player.currentTime=0;status.textContent='Stopped';};
-player.onended=()=>{status.textContent='Packet complete';};
-window.addEventListener('pagehide',()=>{
- ++revision;player.pause();
- if(playbackUrl)URL.revokeObjectURL(playbackUrl);
- for(const href of downloadUrls)URL.revokeObjectURL(href);
- downloadUrls.clear();
-});
-})();
-</script><script>
-(function(){
  const label=document.getElementById('offline');
  if(typeof navigator==='undefined'||!('serviceWorker' in navigator)||location.protocol==='file:'){
    label.textContent='Offline caching requires a supported browser and HTTPS.';

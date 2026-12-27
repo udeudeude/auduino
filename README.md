@@ -80,6 +80,17 @@ shell for reliable reopening without a network. iOS 11.3+ may cache the app
 over HTTPS, subject to storage eviction and device-specific playback behavior.
 Syntax and simulated media tests are not physical iPad testing.
 
+**Late audio failure on older Safari:** On some older media implementations,
+`audio.play()` returns no Promise, and a WAV decode failure is reported later
+through `HTMLMediaElement.onerror` rather than through a thrown exception.
+The transmitter now reports the actual media error (load, decode, or unsupported
+format), immediately unloads the failed waveform, and permits a fresh Play.
+This distinguishes a browser that never emitted sound from an Arduino cable
+or comparator that failed to receive sound. `node tests/media-error-recovery.cjs`
+checks the real controller's delayed-error, recovery, and stale-event paths.
+An `audio.play()` success or lack of media errors still does **not** verify
+physical sound output or receipt.
+
 ## Long-message WebJack compatibility
 
 The pinned original WebJack streaming decoder sometimes silently misreads long

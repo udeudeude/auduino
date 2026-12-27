@@ -54,7 +54,7 @@ async function browserWav(message){
   const script=Array.from(html.matchAll(/<script>([\s\S]*?)<\/script>/g),m=>m[1])
     .find(s=>s.includes("getElementById('send')"));
   assert(script,'single browser playback controller exists');
-  const els={message:{value:message},volume:{value:'0.45'},
+  const els={message:{value:message},volume:{value:'0.45'},level:{textContent:'45%'},
     receiver:{value:'webjack'},send:{},check:{disabled:false},
     stop:{},download:{},status:{textContent:'Ready'}};
   const player={pause(){},async play(){},currentTime:0,src:''};

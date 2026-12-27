@@ -14,7 +14,7 @@ const script=Array.from(html.matchAll(/<script>([\s\S]*?)<\/script>/g),m=>m[1])
   .find(s=>s.includes("getElementById('send')"));
 assert(script,'actual UI playback controller exists');
 const elems={
- message:{value:'HELLO'},volume:{value:'0.45'},receiver:{value:'arduino'},
+ message:{value:'HELLO'},volume:{value:'0.45'},level:{textContent:'45%'},receiver:{value:'arduino'},
  send:{},check:{disabled:false},download:{},stop:{},status:{textContent:'Ready'}
 };
 const player={pause(){},currentTime:0,async play(){},src:''};

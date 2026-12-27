@@ -180,7 +180,7 @@ window.addEventListener('pagehide',()=>{
      return caches.open(expectedCache);
    }).then(function(cache){
      return Promise.all(requiredAssets.map(function(asset){
-       return cache.match(new URL(asset,location.href)).then(function(response){
+       return cache.match(new URL(asset,location.href).href).then(function(response){
          if(!response)throw Error('Missing offline asset: '+asset);
        });
      }));

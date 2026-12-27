@@ -24,7 +24,7 @@ async function scenario({cacheVersions=[],missing=[],rejectRegistration=false,pe
     .filter(asset=>!missing.includes(asset)).map(asset=>new URL(asset,origin).href))]));
   const caches={
     keys(){return Promise.resolve(Array.from(installed.keys()));},
-    open(name){return Promise.resolve({match(url){return Promise.resolve(installed.get(name)?.has(url.href)?{ok:true}:undefined);}});}
+    open(name){return Promise.resolve({match(url){assert.equal(typeof url,'string','Cache.match should receive a standard URL string');return Promise.resolve(installed.get(name)?.has(url)?{ok:true}:undefined);}});}
   };
   const navigator=serviceWorker?{serviceWorker:{
     register(){return rejectRegistration?Promise.reject(Error('failed to register')):Promise.resolve({});},

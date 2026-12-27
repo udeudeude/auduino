@@ -8,8 +8,10 @@ const vm=require('node:vm');
 const F=require('../web/fsk.js');
 const decoderPath=process.argv[2];
 if(!decoderPath)throw Error('Pass path to pinned upstream WebJack src/decoder.js');
-const source=fs.readFileSync(decoderPath,'utf8');
-const sandbox={WebJack:{},Class:{extend(proto){
+const source=fs.readFileSync(decoderPath,'utf8')
+  .replace('var bitlengths = demod(samples);',
+    'var bitlengths = demod(samples); if(bitlengths.length) console.log("upstream transitions",bitlengths);');
+const sandbox={console,WebJack:{},Class:{extend(proto){
   function Decoder(args){proto.init.call(this,args);}
   return Decoder;
 }}};

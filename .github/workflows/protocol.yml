@@ -11,3 +11,5 @@ jobs:
         with:
           node-version: '22'
       - run: node tests/independent-fsk-decode.cjs
+      - run: node tests/receiver-sync.cjs
+      - run: node tests/browser-interaction.cjs

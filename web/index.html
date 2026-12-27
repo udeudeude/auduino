@@ -12,30 +12,48 @@
 <script src="fsk.js"></script><script>
 (function(){
 const player=document.getElementById('player'),status=document.getElementById('status');
-let url;
-function build(){
+let playbackUrl=null,revision=0;
+const downloadUrls=new Set();
+function packet(){
  const message=document.getElementById('message').value;
  const bytes=[];
  for(let i=0;i<message.length;i++){const c=message.charCodeAt(i);if(c>127)throw Error('Use ASCII characters');bytes.push(c);}
  if(!bytes.length)throw Error('Enter a message');
  const amplitude=Number(document.getElementById('volume').value);
- const buffer=AuduinoFSK.wav(bytes,undefined,amplitude);
- if(url)URL.revokeObjectURL(url);
- url=URL.createObjectURL(new Blob([buffer],{type:'audio/wav'}));
- player.src=url;
- status.textContent=bytes.length+' bytes encoded';
- return url;
+ return {bytes,blob:new Blob([AuduinoFSK.wav(bytes,undefined,amplitude)],{type:'audio/wav'})};
 }
 document.getElementById('send').onclick=async()=>{
- try{build();await player.play();status.textContent='Playing encoded packet';}
- catch(e){status.textContent=e.message;}
+ let current;
+ try{
+  const data=packet(); // Invalid input must not interrupt existing playback.
+  current=++revision;
+  player.pause();
+  if(playbackUrl)URL.revokeObjectURL(playbackUrl);
+  playbackUrl=URL.createObjectURL(data.blob);
+  player.src=playbackUrl;
+  status.textContent=data.bytes.length+' bytes encoded';
+  await player.play();
+  if(current===revision)status.textContent='Playing encoded packet';
+ }catch(e){if(current===undefined||current===revision)status.textContent=e.message;}
 };
 document.getElementById('download').onclick=()=>{
- try{const link=document.createElement('a');link.href=build();link.download='auduino-packet.wav';link.click();}
- catch(e){status.textContent=e.message;}
+ try{
+  // Saving audio must not replace the source of an active transmission.
+  const data=packet(),link=document.createElement('a');
+  const href=URL.createObjectURL(data.blob);
+  downloadUrls.add(href);
+  link.href=href;link.download='auduino-packet.wav';link.click();
+  // Safari may complete its download asynchronously; do not revoke immediately.
+  setTimeout(()=>{URL.revokeObjectURL(href);downloadUrls.delete(href);},30000);
+ }catch(e){status.textContent=e.message;}
 };
-document.getElementById('stop').onclick=()=>{player.pause();player.currentTime=0;status.textContent='Stopped';};
+document.getElementById('stop').onclick=()=>{++revision;player.pause();player.currentTime=0;status.textContent='Stopped';};
 player.onended=()=>{status.textContent='Packet complete';};
-window.addEventListener('pagehide',()=>{player.pause();if(url)URL.revokeObjectURL(url);});
+window.addEventListener('pagehide',()=>{
+ ++revision;player.pause();
+ if(playbackUrl)URL.revokeObjectURL(playbackUrl);
+ for(const href of downloadUrls)URL.revokeObjectURL(href);
+ downloadUrls.clear();
+});
 })();
 </script></body></html>

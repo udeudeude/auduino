@@ -1,0 +1,21 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Auduino encoder checks</title><body><h1>Encoder checks</h1><pre id="result"></pre><script src="../web/fsk.js"></script><script>
+const output=document.getElementById('result');let checks=0;
+function assert(condition,description){if(!condition)throw Error(description);checks++;}
+try{
+const b=AuduinoFSK.bits([0x41],4);
+assert(b.length===15,'framing length');
+assert(b.slice(0,4).every(x=>x===1),'preamble high');
+assert(b[4]===0,'start bit low');
+assert(b.slice(5,13).join('')==='10000010','LSB-first ASCII A');
+assert(b[13]===1&&b[14]===1,'stop/postamble high');
+const pcm=AuduinoFSK.samples([65],4);
+assert(pcm.length===15*36,'36 samples per bit');
+const wav=new DataView(AuduinoFSK.wav([65],4));
+assert(wav.getUint32(24,true)===44100,'sample rate');
+assert(wav.getUint16(22,true)===1,'mono');
+assert(wav.getUint16(34,true)===16,'16-bit samples');
+assert(wav.byteLength===44+pcm.length*2,'WAV length');
+let threw=false;try{AuduinoFSK.bits([256]);}catch(e){threw=true;}assert(threw,'reject invalid bytes');
+output.textContent='PASS: '+checks+' checks';
+}catch(e){output.textContent='FAIL: '+e.message;throw e;}
+</script></body></html>

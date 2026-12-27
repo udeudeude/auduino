@@ -67,10 +67,10 @@ Earlier browser control code used modern asynchronous function syntax; Safari
 on iOS 10 cannot parse that syntax, so **none of the packet buttons loaded**,
 even though the sound encoder used older language features. The controller now
 uses ordinary functions and Promise handlers; it also accepts older media
-players whose `play()\` returns no Promise. A rejected or synchronously failed
+players whose `play()` returns no Promise. A rejected or synchronously failed
 play attempt unloads and revokes the unusable WAV instead of leaving a stale
 signal behind, while a late failure from an aborted source cannot overwrite a
-new receiver selection. \`tests/legacy-ios-playback.cjs\` protects these cases
+new receiver selection. `tests/legacy-ios-playback.cjs` protects these cases
 against regression.
 
 **Offline persistence has a distinct browser floor:** iOS Safari first

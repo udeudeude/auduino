@@ -64,8 +64,8 @@ The original SoftModem instructions give a comparator threshold **0.20 V above m
 ## Older Safari parsing and offline boundary
 
 Earlier browser control code used modern asynchronous function syntax; Safari
-on iOS 10 cannot parse that syntax, so **none of the packet buttons loaded**,
-even though the sound encoder used older language features. The controller now
+on iOS 10 cannot parse that syntax, so the controls **appeared but did
+nothing**, even though the sound encoder used older language features. The controller now
 uses ordinary functions and Promise handlers; it also accepts older media
 players whose `play()` returns no Promise. A rejected or synchronously failed
 play attempt unloads and revokes the unusable WAV instead of leaving a stale

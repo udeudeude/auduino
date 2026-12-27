@@ -85,6 +85,33 @@ function makeWorker(failInstall=false){
     assert((await result).url.startsWith(base),'offline result '+url);
   }
   assert.equal(worker.requests,0,'offline shell must make zero network calls');
+
+  // Attack: a different Cache Storage owner has the same URL cached with an
+  // obsolete encoder. Global caches.match() searches other owners' caches.
+  // The active worker must serve ONLY its own current-version cache.
+  const current=Array.from(worker.stores.entries()).find(([name])=>
+    /^auduino-shell-v[0-9]+$/.test(name));
+  assert(current,'current release cache present');
+  const [currentName,currentStore]=current;
+  const encoderUrl=new URL('./fsk.js',base).href;
+  const correct=currentStore.get(encoderUrl);
+  assert(correct,'current encoder installed');
+  const foreign=worker.stores.get('unrelated-app');
+  foreign.set(encoderUrl,{url:'obsolete-foreign-encoder'});
+  // Force the foreign cache to the front of Cache Storage enumeration.
+  worker.stores.delete('unrelated-app');
+  worker.stores.delete(currentName);
+  worker.stores.set('unrelated-app',foreign);
+  worker.stores.set(currentName,currentStore);
+  assert.strictEqual(await worker.get('./fsk.js'),correct,
+    'active worker must never serve another cache\'s obsolete encoder');
+  // A damaged current cache must fail offline instead of silently taking
+  // an unrelated cache's old file as a substitute.
+  currentStore.delete(encoderUrl);
+  await assert.rejects(worker.get('./fsk.js'),/network unavailable/,
+    'missing current-version encoder must fail, not accept a stale fallback');
+  currentStore.set(encoderUrl,correct);
+
   assert.equal(await worker.get('../unrelated.html'),null);
   assert.equal(await worker.get('https://elsewhere.test/auduino/web/index.html'),null);
   assert.equal(await worker.get('./fsk.js','POST'),null);

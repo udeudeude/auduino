@@ -48,6 +48,11 @@ function energy(pcm,start,hz){
  }
  return re*re+im*im;
 }
+function isHigh(pcm,bit){
+ const start=bit*36;
+ assert(start+36<=pcm.length,'bit not found');
+ return energy(pcm,start,7350)>energy(pcm,start,4900);
+}
 function markRun(pcm){
  for(let bit=0;bit<400;bit++){
   const start=bit*36;
@@ -73,14 +78,22 @@ async function actual(){
  assert.equal(elems.check.disabled,true,'Arduino-only diagnostic disabled in browser mode');
  await elems.send.onclick();
  const webjack=await actual();
- assert.equal(markRun(webjack),49,'WebJack original preamble restored');
- assert(49>=12&&49<=49+20,'upstream WebJack acquisition permits this run');
+ assert.equal(F.WEBJACK_WAKE_BITS,307,'250 ms LOW mobile wake-up');
+ for(let bit=0;bit<F.WEBJACK_WAKE_BITS;bit++)
+  assert(!isHigh(webjack,bit),'wake-up must be LOW at bit '+bit);
+ for(let bit=F.WEBJACK_WAKE_BITS;bit<F.WEBJACK_WAKE_BITS+49;bit++)
+  assert(isHigh(webjack,bit),'original WebJack carrier must stay HIGH at bit '+bit);
+ assert(!isHigh(webjack,F.WEBJACK_WAKE_BITS+49),'first payload start bit LOW');
+ assert.equal(markRun(webjack.subarray(F.WEBJACK_WAKE_BITS*36)),49,
+   'WebJack 49-bit carrier preserved after non-carrier wake-up');
+ assert(49>=12&&49<=49+20,'upstream WebJack acquisition permits this HIGH run');
  assert.deepEqual(receive(webjack),bytes,'independent receiver decodes WebJack output');
  const active=player.src;
  elems.download.onclick();
  assert.notEqual(downloads[0],active,'saved audio must not interrupt playing audio');
  const saved=samples(await urls.get(downloads[0]).arrayBuffer());
- assert.equal(markRun(saved),49,'saved WAV respects selected receiver');
+ assert.deepEqual(saved,webjack,'saved WAV keeps full wake-up and payload');
+ assert.equal(markRun(saved.subarray(F.WEBJACK_WAKE_BITS*36)),49,'saved WAV respects selected receiver');
  assert.deepEqual(receive(saved),bytes);
  elems.check.disabled=false; // Deliberately invoke handler despite browser disabling it.
  const prior=player.src;
@@ -92,6 +105,6 @@ async function actual(){
  assert.equal(elems.check.disabled,false);
  await elems.send.onclick();
  assert.equal(markRun(await actual()),307,'switching back restores guard');
- console.log('PASS: real browser + WAV produce original 49-bit WebJack mode and guarded 307-bit Arduino mode');
+ console.log('PASS: real browser + WAV preserve WebJack 49-bit carrier after 307-bit LOW wake-up');
  console.log('PASS: independent audio decode, compatibility limits, receiver switching and diagnostic isolation');
 })().catch(e=>{console.error(e);process.exitCode=1});

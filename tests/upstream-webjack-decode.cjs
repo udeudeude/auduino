@@ -98,6 +98,15 @@ async function browserWav(message){
       F.WEBJACK_POSTAMBLE_BITS,F.WEBJACK_TERMINATOR_BITS);
     assert.notDeepEqual(listen(unguarded.subarray(Math.round(44100*.075))),expected,
       'old browser mode loses packet after 75ms of startup clipping');
+    if(message==='HELLO'){
+      // Original WebJack PREAMBLE state checks run length, not tone polarity.
+      // A clipped 250ms LOW wake leaves ~37 bits, within its 12..69 window,
+      // falsely acquiring before the real 49-bit HIGH preamble.
+      const insufficientWake=F.samples(expected,F.PREAMBLE_BITS,.45,
+        F.WEBJACK_POSTAMBLE_BITS,F.WEBJACK_TERMINATOR_BITS,Math.ceil(F.BAUD*.250));
+      assert.notDeepEqual(listen(insufficientWake.subarray(Math.round(44100*.220))),expected,
+        '250ms LOW wake falsely acquires when clipped to a 30ms run');
+    }
     console.log('PASS: original WebJack decoder received exact '+message+' even after 220ms startup clipping');
   }
   const binary=[0,255,85,170,1,128];

@@ -4,7 +4,13 @@
 (function(root){
 'use strict';
 const RATE=44100, BAUD=1225, SAMPLES_PER_BIT=36;
-function bits(bytes,preamble=40){
+// 40 ms mark preamble matches WebJack and NeoCat; the 5 ms mark trailer
+// matches NeoCat and leaves audio after the last byte's stop bit.
+const PREAMBLE_BITS=Math.ceil(BAUD*0.040);
+const POSTAMBLE_BITS=Math.ceil(BAUD*0.005);
+function bits(bytes,preamble=PREAMBLE_BITS,postamble=POSTAMBLE_BITS){
+  if(!Number.isInteger(preamble)||preamble<1||preamble>4096)throw Error('Invalid preamble');
+  if(!Number.isInteger(postamble)||postamble<1||postamble>4096)throw Error('Invalid postamble');
   const out=Array(preamble).fill(1);
   for(const b of bytes){
     if(!Number.isInteger(b)||b<0||b>255)throw Error('Invalid byte');
@@ -12,12 +18,12 @@ function bits(bytes,preamble=40){
     for(let i=0;i<8;i++)out.push((b>>i)&1);
     out.push(1);
   }
-  out.push(1);
+  for(let i=0;i<postamble;i++)out.push(1);
   return out;
 }
-function samples(bytes,preamble=40,amplitude=0.22){
+function samples(bytes,preamble=PREAMBLE_BITS,amplitude=0.22,postamble=POSTAMBLE_BITS){
   if(!(amplitude>0&&amplitude<=0.8))throw Error('Invalid amplitude');
-  const sequence=bits(bytes,preamble);
+  const sequence=bits(bytes,preamble,postamble);
   const pcm=new Int16Array(sequence.length*SAMPLES_PER_BIT);
   let phase=0, index=0;
   for(const bit of sequence){
@@ -30,8 +36,8 @@ function samples(bytes,preamble=40,amplitude=0.22){
   }
   return pcm;
 }
-function wav(bytes,preamble=40,amplitude=0.22){
-  const pcm=samples(bytes,preamble,amplitude);
+function wav(bytes,preamble=PREAMBLE_BITS,amplitude=0.22,postamble=POSTAMBLE_BITS){
+  const pcm=samples(bytes,preamble,amplitude,postamble);
   const buffer=new ArrayBuffer(44+pcm.length*2);
   const view=new DataView(buffer);
   function str(offset,s){for(let i=0;i<s.length;i++)view.setUint8(offset+i,s.charCodeAt(i));}
@@ -43,5 +49,7 @@ function wav(bytes,preamble=40,amplitude=0.22){
   for(let i=0;i<pcm.length;i++)view.setInt16(44+i*2,pcm[i],true);
   return buffer;
 }
-root.AuduinoFSK={RATE,BAUD,SAMPLES_PER_BIT,bits,samples,wav};
-})(typeof module!=='undefined'&&module.exports?module.exports:window);
+const api={RATE,BAUD,SAMPLES_PER_BIT,PREAMBLE_BITS,POSTAMBLE_BITS,bits,samples,wav};
+if(typeof module!=='undefined'&&module.exports)module.exports=api;
+else root.AuduinoFSK=api;
+})(typeof window!=='undefined'?window:this);

@@ -30,4 +30,4 @@ Verify a documented audio-output-to-Arduino receive circuit on a breadboard, wit
 
 ## Status
 
-Repository initialized. No hardware communication or browser compatibility has yet been verified.
+A software transmitter and independent regression test are implemented. Run `node tests/independent-fsk-decode.cjs` from the repository root; GitHub Actions also runs this on pushes. Actual Arduino hardware communication and mobile-browser playback have **not** yet been verified.

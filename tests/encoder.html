@@ -3,13 +3,16 @@ const output=document.getElementById('result');let checks=0;
 function assert(condition,description){if(!condition)throw Error(description);checks++;}
 try{
 const b=AuduinoFSK.bits([0x41],4);
-assert(b.length===15,'framing length');
+assert(b.length===21,'framing length');
 assert(b.slice(0,4).every(x=>x===1),'preamble high');
 assert(b[4]===0,'start bit low');
 assert(b.slice(5,13).join('')==='10000010','LSB-first ASCII A');
-assert(b[13]===1&&b[14]===1,'stop/postamble high');
+assert(b[13]===1&&b.slice(14).every(x=>x===1),'stop/postamble high');
+assert(AuduinoFSK.PREAMBLE_BITS===49,'40 ms preamble');
+assert(AuduinoFSK.POSTAMBLE_BITS===7,'5 ms trailer');
+assert(AuduinoFSK.bits([0]).length===66,'default framing length');
 const pcm=AuduinoFSK.samples([65],4);
-assert(pcm.length===15*36,'36 samples per bit');
+assert(pcm.length===21*36,'36 samples per bit');
 const wav=new DataView(AuduinoFSK.wav([65],4));
 assert(wav.getUint32(24,true)===44100,'sample rate');
 assert(wav.getUint16(22,true)===1,'mono');

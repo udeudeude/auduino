@@ -30,8 +30,8 @@ The user's ELEGOO starter kit inventory includes breadboards, resistors and jump
 
 1. On a computer, install the [SoftModem Arduino library](https://github.com/arms22/SoftModem) and upload `firmware/auduino_bridge/auduino_bridge.ino`. This computer is needed only for firmware flashing.
 2. Construct the verified circuit, checking plug contact continuity and polarity before connecting an iPad.
-3. Open `web/index.html` from a secure hosted origin on the iPad, or serve it locally through an appropriate app. The page's tone test verifies audio playback only; it **does not send valid SoftModem bytes**.
-4. Use the upstream [WebJack example](https://publiclab.github.io/webjack/examples/) to send real SoftModem data. The Uno's built-in LED toggles on every received byte.
+3. Open `web/index.html` from a secure hosted origin on the iPad, or serve it locally through an appropriate app. The page now generates 8N1 SoftModem-compatible bytes using 4900/7350 Hz tones, a 49-bit mark preamble, and a 7-bit mark trailer; electrical reception is **not yet verified**.
+4. Press **Play packet** to transmit `HELLO`; the Uno's built-in LED should toggle on every received byte. The independent software test is `node tests/independent-fsk-decode.cjs`.
 5. Measure repeated successful bytes and note the iPad model, operating system, audio volume and cable.
 
 **Safety:** Never wire a headphone conductor directly to a 5 V digital output. Never connect the Arduino's 5 V output directly to the headset microphone input. Verify common ground and the actual headset standard before connecting devices.

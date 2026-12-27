@@ -7,7 +7,7 @@
 <p><label for="volume">Signal amplitude</label> <input id="volume" type="range" min="0.03" max="0.7" step="0.01" value="0.22"></p>
 <p>Status: <output id="status" aria-live="polite">Ready</output></p>
 <audio id="player" controls preload="none"></audio>
-<p><small>1225 bits/s · 4900/7350 Hz · 8 data bits, no parity, 1 stop bit · 40-bit preamble. Use the documented SoftModem input circuit. Start with low device headphone volume. Actual reception remains to be tested on hardware.</small></p>
+<p><small>1225 bits/s · 4900/7350 Hz · 8 data bits, no parity, 1 stop bit · 49-bit (40 ms) preamble · 7-bit (5.7 ms) mark trailer. Use the documented SoftModem input circuit. Start with low device headphone volume. Actual reception remains to be tested on hardware.</small></p>
 <p><a href="https://github.com/udeudeude/auduino/blob/main/docs/circuit.md">Circuit and instructions</a></p>
 <script src="fsk.js"></script><script>
 (function(){
@@ -19,7 +19,7 @@ function build(){
  for(let i=0;i<message.length;i++){const c=message.charCodeAt(i);if(c>127)throw Error('Use ASCII characters');bytes.push(c);}
  if(!bytes.length)throw Error('Enter a message');
  const amplitude=Number(document.getElementById('volume').value);
- const buffer=AuduinoFSK.wav(bytes,40,amplitude);
+ const buffer=AuduinoFSK.wav(bytes,undefined,amplitude);
  if(url)URL.revokeObjectURL(url);
  url=URL.createObjectURL(new Blob([buffer],{type:'audio/wav'}));
  player.src=url;

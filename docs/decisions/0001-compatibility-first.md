@@ -42,3 +42,10 @@ Status: **Accepted for first milestone** (2026-12-26).
 - The previous encoder regression page is committed but not yet executed in a browser.
 - The hardware circuit documentation needs a verified connection-by-connection check before use.
 - The existing web page is source code, not yet a verified hosted mobile application.
+
+## 2026-12-26 compatibility regression repair
+
+- Auduino's earlier CommonJS export wrapped the API in `AuduinoFSK`, while its independent Node test expected `require('../web/fsk.js').samples`. That test could not execute successfully. The export and test were corrected.
+- The browser transmitter's earlier 40-bit mark preamble was ~32.7 ms, shorter than WebJack's documented 40 ms/49-bit preamble. The new default is 49 mark bits, with 7 mark bits after the payload (~5.7 ms) matching the conservative NeoCat generator. Both remain ordinary idle-high SoftModem-compatible audio, not a new packet format.
+- Automated independent correlation tests now decode actual generated PCM and saved WAV bytes, plus a simulated attenuated/noisy signal. These are **software-only checks with known bit boundaries**, not evidence of Arduino reception, clock recovery, or iOS playback.
+- Reference implementations: https://github.com/publiclab/webjack/blob/master/src/encoder.js and https://github.com/NeoCat/FSK-Serial-Generator-in-JavaScript/blob/master/fsk-gen.html .

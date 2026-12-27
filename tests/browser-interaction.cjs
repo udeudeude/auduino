@@ -13,7 +13,9 @@ assert.equal(controllers.length,1,'exactly one controller owns playback handlers
 const js=controllers[0];
 const elements={message:{value:'HELLO'},volume:{value:'0.22'},level:{textContent:'45%'},receiver:{value:'arduino'},send:{},check:{},download:{},stop:{},status:{textContent:'Ready'}};
 let changes=0;
-const player={playing:false,currentTime:0,src:'',pause(){this.playing=false;},async play(){this.playing=true;},onended:null};
+const player={playing:false,currentTime:0,src:'',pause(){this.playing=false;},async play(){this.playing=true;},onended:null,
+ removeAttribute(name){assert.equal(name,'src');this.src='';},
+ load(){this.currentTime=0;this.playing=false;}};
 Object.defineProperty(player,'src',{get(){return this._src;},set(v){this._src=v;this.playing=false;changes++;}});
 elements.player=player;
 let next=0,downloads=[],created=new Map(),revoked=[],pagehide;

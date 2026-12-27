@@ -80,3 +80,21 @@ successful physical receive test. Tests now exercise 25 ms versus 26 ms gaps,
 100 ms-spaced false positives, instant receive-buffer draining, and clock
 wraparound. This does not add framing or checksums to the signal: a five-byte
 raw stream cannot by itself prove cable integrity or packet origin.
+
+## Preventing stale native audio replay
+
+The visible browser audio player has its own Play control. Previously, stopping
+a packet, changing receiver, or moving the digital-amplitude slider merely
+paused that player; **its old WAV stayed loaded**. Pressing the player's native
+Play button could retransmit an Arduino packet in WebJack mode, or replay a
+higher-amplitude signal after the displayed setting was reduced. Changing the
+message could similarly leave the old bytes available.
+
+The application now **pauses, removes the media src, calls load(), and revokes
+the old object URL** whenever the message, receiver, or amplitude changes;
+it also clears the source on Stop and on natural completion. A fresh
+**Play packet** or **Arduino signal check** press generates and plays new audio.
+The regression test is `node tests/native-replay-safety.cjs`.
+The media reset follows the HTMLMediaElement load behavior, which is widely
+supported but has not been physically exercised on an older iPad. This is a
+browser state-safety repair, not evidence of successful physical decoding.

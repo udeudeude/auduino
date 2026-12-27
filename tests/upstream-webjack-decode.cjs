@@ -57,7 +57,9 @@ async function browserWav(message){
   const els={message:{value:message},volume:{value:'0.45'},level:{textContent:'45%'},
     receiver:{value:'webjack'},send:{},check:{disabled:false},
     stop:{},download:{},status:{textContent:'Ready'}};
-  const player={pause(){},async play(){},currentTime:0,src:''};
+  const player={pause(){},async play(){},currentTime:0,src:'',
+    removeAttribute(name){assert.equal(name,'src');this.src='';},
+    load(){this.currentTime=0;}};
   els.player=player;
   const objects=new Map();let id=0,downloadUrl=null;
   const url={createObjectURL(blob){const key='blob:local-'+(++id);

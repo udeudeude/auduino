@@ -17,7 +17,9 @@ const elems={
  message:{value:'HELLO'},volume:{value:'0.45'},level:{textContent:'45%'},receiver:{value:'arduino'},
  send:{},check:{disabled:false},download:{},stop:{},status:{textContent:'Ready'}
 };
-const player={pause(){},currentTime:0,async play(){},src:''};
+const player={pause(){},currentTime:0,async play(){},src:'',
+ removeAttribute(name){assert.equal(name,'src');this.src='';},
+ load(){this.currentTime=0;}};
 elems.player=player;
 let serial=0,downloads=[];
 const urls=new Map();

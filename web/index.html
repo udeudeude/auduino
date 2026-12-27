@@ -16,7 +16,7 @@
 (function(){
 const player=document.getElementById('player'),status=document.getElementById('status');
 const proofBytes=[72,69,76,76,79]; // The unmodified Uno firmware confirms HELLO.
-let playbackUrl=null,revision=0,mode='packet';
+let playbackUrl=null,revision=0,mode='packet',active=false;
 const downloadUrls=new Set();
 function packet(){
  const message=document.getElementById('message').value;
@@ -38,12 +38,13 @@ async function playBlob(blob,calibration){
  if(playbackUrl)URL.revokeObjectURL(playbackUrl);
  playbackUrl=URL.createObjectURL(blob);
  mode=calibration?'calibration':'packet';
+ active=true;
  player.src=playbackUrl;
  status.textContent=calibration?'Signal check 1/3: 22%. Watch for three LED flashes.':'Packet ready';
  try{
   await player.play();
   if(current===revision&&!calibration)status.textContent='Playing encoded packet';
- }catch(e){if(current===revision)status.textContent='Playback failed: '+e.message;}
+ }catch(e){if(current===revision){active=false;status.textContent='Playback failed: '+e.message;}}
 }
 document.getElementById('send').onclick=async()=>{
  try{
@@ -52,6 +53,8 @@ document.getElementById('send').onclick=async()=>{
  }catch(e){status.textContent=e.message;}
 };
 document.getElementById('receiver').onchange=()=>{
+ // A mode change must never leave an incompatible waveform transmitting.
+ ++revision;active=false;mode='packet';player.pause();player.currentTime=0;
  const webjack=document.getElementById('receiver').value==='webjack';
  document.getElementById('check').disabled=webjack;
  status.textContent=webjack?'WebJack mode: 40 ms carrier and final-byte flush.':'Arduino mode: 250 ms startup carrier.';
@@ -85,14 +88,16 @@ document.getElementById('download').onclick=()=>{
  }catch(e){status.textContent=e.message;}
 };
 document.getElementById('stop').onclick=()=>{
- ++revision;mode='packet';player.pause();player.currentTime=0;status.textContent='Stopped';
+ ++revision;active=false;mode='packet';player.pause();player.currentTime=0;status.textContent='Stopped';
 };
 player.onended=()=>{
+ if(!active)return; // Ignore stale completion after Stop or receiver change.
+ active=false;
  status.textContent=mode==='calibration'?'Signal check complete':'Packet complete';
  mode='packet';
 };
 window.addEventListener('pagehide',()=>{
- ++revision;mode='packet';player.pause();
+ ++revision;active=false;mode='packet';player.pause();
  if(playbackUrl)URL.revokeObjectURL(playbackUrl);
  for(const href of downloadUrls)URL.revokeObjectURL(href);
  downloadUrls.clear();

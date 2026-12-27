@@ -73,8 +73,14 @@ vm.runInNewContext(js,{document,URL:url,Blob,window:{addEventListener(type,handl
   player.currentTime=interval*1.1;
   player.ontimeupdate();
   assert.equal(elements.status.textContent,'Stopped','stopped calibration must not keep updating status');
+  // Interrupt an active calibration with normal Play. The old shadowing
+  // controller left mode='calibration', showing false level prompts.
+  await elements.check.onclick();
   elements.message.value='HELLO';
   await elements.send.onclick();
+  player.currentTime=interval*1.1;
+  player.ontimeupdate();
+  assert.equal(elements.status.textContent,'Playing encoded packet','normal Play must exit calibration mode');
   player.onended();
   assert.equal(elements.status.textContent,'Packet complete','subsequent normal packet must use packet status');
   pagehide();

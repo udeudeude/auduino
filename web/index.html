@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#111111"><title>Auduino | Audio data</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#111111"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="manifest" href="./manifest.webmanifest"><title>Auduino | Audio data</title>
 <style>body{background:#111;color:#f2f2f2;font:16px system-ui,sans-serif;max-width:600px;margin:0 auto;padding:24px}button,input{font:inherit}button{padding:14px 18px;border:1px solid #aaa;border-radius:8px;background:#252525;color:white;margin:5px 4px 5px 0}button:focus-visible{outline:3px solid #7ef}p{line-height:1.5;color:#ccc}small{color:#aaa}output{font-variant-numeric:tabular-nums}input[type=text]{padding:12px;background:#222;color:white;border:1px solid #777;width:min(90%,360px)}a{color:#9de}</style></head><body>
 <h1>Auduino</h1><p>Send real SoftModem-compatible digital bytes through a headphone cable. No network is used by the transmitter.</p>
 <label for="message">Message (ASCII)</label><p><input id="message" type="text" maxlength="60" value="HELLO"></p>
@@ -7,6 +7,7 @@
 <p><label for="volume">Signal amplitude</label> <input id="volume" type="range" min="0.03" max="0.7" step="0.01" value="0.22"></p>
 <p>Status: <output id="status" aria-live="polite">Ready</output></p>
 <audio id="player" controls preload="none"></audio>
+<p><small id="offline" aria-live="polite">Offline availability: checking</small></p>
 <p><small>1225 bits/s · 4900/7350 Hz · 8 data bits, no parity, 1 stop bit · 250 ms mark startup guard (original WebJack/NeoCat use 40 ms) · 5.7 ms mark trailer. The additional carrier leaves the original SoftModem byte framing unchanged but has not been proven on an iPad. Use the documented SoftModem input circuit. Start with low device headphone volume. Actual reception remains to be tested on hardware.</small></p>
 <p><a href="https://github.com/udeudeude/auduino/blob/main/docs/circuit.md">Circuit and instructions</a></p>
 <script src="fsk.js"></script><script>
@@ -57,5 +58,17 @@ window.addEventListener('pagehide',()=>{
  for(const href of downloadUrls)URL.revokeObjectURL(href);
  downloadUrls.clear();
 });
+})();
+</script><script>
+(function(){
+ const label=document.getElementById('offline');
+ if(typeof navigator==='undefined'||!('serviceWorker' in navigator)||location.protocol==='file:'){
+   label.textContent='Offline caching requires a supported browser and HTTPS.';
+   return;
+ }
+ navigator.serviceWorker.register('./sw.js')
+   .then(()=>navigator.serviceWorker.ready)
+   .then(()=>{label.textContent='Offline ready while this device retains website storage.';})
+   .catch(()=>{label.textContent='Offline caching failed. Reconnect and reload.';});
 })();
 </script></body></html>

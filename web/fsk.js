@@ -13,6 +13,10 @@ const PREAMBLE_BITS=Math.ceil(BAUD*0.040);
 // This is a conservative engineering guard, NOT a measured iOS cutoff.
 const MOBILE_PREAMBLE_BITS=Math.ceil(BAUD*0.250);
 const POSTAMBLE_BITS=Math.ceil(BAUD*0.005);
+// Test three bounded signal levels against the receiver's analogue threshold.
+// Percentages describe PCM full scale, not an assured headphone voltage.
+const CALIBRATION_LEVELS=Object.freeze([0.22,0.45,0.68]);
+const CALIBRATION_GAP_SAMPLES=RATE*2; // Allow the Uno's three LED flashes to finish.
 function bits(bytes,preamble=PREAMBLE_BITS,postamble=POSTAMBLE_BITS){
   if(!Number.isInteger(preamble)||preamble<1||preamble>4096)throw Error('Invalid preamble');
   if(!Number.isInteger(postamble)||postamble<1||postamble>4096)throw Error('Invalid postamble');
@@ -41,8 +45,7 @@ function samples(bytes,preamble=PREAMBLE_BITS,amplitude=0.22,postamble=POSTAMBLE
   }
   return pcm;
 }
-function wav(bytes,preamble=PREAMBLE_BITS,amplitude=0.22,postamble=POSTAMBLE_BITS){
-  const pcm=samples(bytes,preamble,amplitude,postamble);
+function wavFromSamples(pcm){
   const buffer=new ArrayBuffer(44+pcm.length*2);
   const view=new DataView(buffer);
   function str(offset,s){for(let i=0;i<s.length;i++)view.setUint8(offset+i,s.charCodeAt(i));}
@@ -54,7 +57,23 @@ function wav(bytes,preamble=PREAMBLE_BITS,amplitude=0.22,postamble=POSTAMBLE_BIT
   for(let i=0;i<pcm.length;i++)view.setInt16(44+i*2,pcm[i],true);
   return buffer;
 }
-const api={RATE,BAUD,SAMPLES_PER_BIT,PREAMBLE_BITS,MOBILE_PREAMBLE_BITS,POSTAMBLE_BITS,bits,samples,wav};
+function wav(bytes,preamble=PREAMBLE_BITS,amplitude=0.22,postamble=POSTAMBLE_BITS){
+  return wavFromSamples(samples(bytes,preamble,amplitude,postamble));
+}
+// A single user-initiated audio playback avoids a second iOS gesture to start
+// subsequent calibration levels. Every stage contains a fresh carrier and the
+// unchanged raw HELLO bytes, followed by a two-second silent observation gap.
+function calibrationStepSeconds(bytes){
+  return (bits(bytes,MOBILE_PREAMBLE_BITS).length*SAMPLES_PER_BIT+CALIBRATION_GAP_SAMPLES)/RATE;
+}
+function calibrationWav(bytes){
+  const waves=CALIBRATION_LEVELS.map(level=>samples(bytes,MOBILE_PREAMBLE_BITS,level));
+  const stride=waves[0].length+CALIBRATION_GAP_SAMPLES;
+  const joined=new Int16Array(stride*waves.length);
+  waves.forEach((wave,i)=>joined.set(wave,i*stride));
+  return wavFromSamples(joined);
+}
+const api={RATE,BAUD,SAMPLES_PER_BIT,PREAMBLE_BITS,MOBILE_PREAMBLE_BITS,POSTAMBLE_BITS,CALIBRATION_LEVELS,CALIBRATION_GAP_SAMPLES,bits,samples,wav,calibrationWav,calibrationStepSeconds};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 else root.AuduinoFSK=api;
 })(typeof window!=='undefined'?window:this);

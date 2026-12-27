@@ -7,7 +7,7 @@ const F=require('../web/fsk.js');
 const html=fs.readFileSync(path.join(__dirname,'../web/index.html'),'utf8');
 const js=html.match(/<script>([\s\S]*?)<\/script>/)?.[1];
 assert(js,'inline browser-controller script exists');
-const elements={message:{value:'HELLO'},volume:{value:'0.22'},send:{},download:{},stop:{},status:{textContent:'Ready'}};
+const elements={message:{value:'HELLO'},volume:{value:'0.22'},send:{},check:{},download:{},stop:{},status:{textContent:'Ready'}};
 let changes=0;
 const player={playing:false,currentTime:0,src:'',pause(){this.playing=false;},async play(){this.playing=true;},onended:null};
 Object.defineProperty(player,'src',{get(){return this._src;},set(v){this._src=v;this.playing=false;changes++;}});
@@ -44,6 +44,26 @@ vm.runInNewContext(js,{document,URL:url,Blob,window:{addEventListener(type,handl
   elements.stop.onclick();
   assert.equal(player.playing,false);
   assert.equal(elements.status.textContent,'Stopped');
+  // One user gesture plays all three fixed HELLO levels, independent of text.
+  elements.message.value='OTHER';
+  await elements.check.onclick();
+  assert.equal(player.playing,true,'calibration starts by a user press');
+  const checkUrl=player.src;
+  assert.deepEqual(
+    new Uint8Array(await created.get(checkUrl).arrayBuffer()),
+    new Uint8Array(F.calibrationWav([72,69,76,76,79])),
+    'check uses HELLO regardless of free-text contents'
+  );
+  const interval=F.calibrationStepSeconds([72,69,76,76,79]);
+  player.currentTime=interval*1.1;
+  player.ontimeupdate();
+  assert.match(elements.status.textContent,/2\/3: 45%/);
+  player.currentTime=interval*2.1;
+  player.ontimeupdate();
+  assert.match(elements.status.textContent,/3\/3: 68%/);
+  elements.stop.onclick();
+  assert.equal(elements.status.textContent,'Stopped');
+  assert.equal(player.playing,false);
   pagehide();
   assert(revoked.includes(playingUrl),'clean up playback URL on pagehide');
   assert(revoked.includes(downloads[0].href),'clean up temporary download URL on pagehide');

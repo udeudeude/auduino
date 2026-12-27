@@ -3,14 +3,86 @@
 <style>body{background:#111;color:#f2f2f2;font:16px system-ui,sans-serif;max-width:600px;margin:0 auto;padding:24px}button,input{font:inherit}button{padding:14px 18px;border:1px solid #aaa;border-radius:8px;background:#252525;color:white;margin:5px 4px 5px 0}button:focus-visible{outline:3px solid #7ef}p{line-height:1.5;color:#ccc}small{color:#aaa}output{font-variant-numeric:tabular-nums}input[type=text]{padding:12px;background:#222;color:white;border:1px solid #777;width:min(90%,360px)}a{color:#9de}</style></head><body>
 <h1>Auduino</h1><p>Send real SoftModem-compatible digital bytes through a headphone cable. No network is used by the transmitter.</p>
 <label for="message">Message (ASCII)</label><p><input id="message" type="text" maxlength="60" value="HELLO"></p>
-<button id="send">Play packet</button><button id="stop">Stop</button><button id="download">Save WAV</button>
-<p><label for="volume">Signal amplitude</label> <input id="volume" type="range" min="0.03" max="0.7" step="0.01" value="0.22"></p>
+<button id="send">Play packet</button><button id="check">Check signal levels</button><button id="stop">Stop</button><button id="download">Save WAV</button>
+<p><small>First connection? Check signal levels sends HELLO three times at 22%, 45%, then 68%, with pauses. Watch for three Arduino LED flashes. Start with low headphone volume, then increase cautiously if no level succeeds.</small></p>
+<p><label for="volume">Signal amplitude</label> <input id="volume" type="range" min="0.03" max="0.7" step="0.01" value="0.45"></p>
 <p>Status: <output id="status" aria-live="polite">Ready</output></p>
 <audio id="player" controls preload="none"></audio>
 <p><small id="offline" aria-live="polite">Offline availability: checking</small></p>
 <p><small>1225 bits/s · 4900/7350 Hz · 8 data bits, no parity, 1 stop bit · 250 ms mark startup guard (original WebJack/NeoCat use 40 ms) · 5.7 ms mark trailer. The additional carrier leaves the original SoftModem byte framing unchanged but has not been proven on an iPad. Use the documented SoftModem input circuit. Start with low device headphone volume. Actual reception remains to be tested on hardware.</small></p>
 <p><a href="https://github.com/udeudeude/auduino/blob/main/docs/circuit.md">Circuit and instructions</a></p>
 <script src="fsk.js"></script><script>
+(function(){
+const player=document.getElementById('player'),status=document.getElementById('status');
+const proofBytes=[72,69,76,76,79]; // The unmodified Uno firmware confirms HELLO.
+let playbackUrl=null,revision=0,mode='packet';
+const downloadUrls=new Set();
+function packet(){
+ const message=document.getElementById('message').value;
+ const bytes=[];
+ for(let i=0;i<message.length;i++){const c=message.charCodeAt(i);if(c>127)throw Error('Use ASCII characters');bytes.push(c);}
+ if(!bytes.length)throw Error('Enter a message');
+ const amplitude=Number(document.getElementById('volume').value);
+ return {bytes,blob:new Blob([AuduinoFSK.wav(bytes,AuduinoFSK.MOBILE_PREAMBLE_BITS,amplitude)],{type:'audio/wav'})};
+}
+async function playBlob(blob,calibration){
+ const current=++revision;
+ player.pause();
+ if(playbackUrl)URL.revokeObjectURL(playbackUrl);
+ playbackUrl=URL.createObjectURL(blob);
+ mode=calibration?'calibration':'packet';
+ player.src=playbackUrl;
+ status.textContent=calibration?'Signal check 1/3: 22%. Watch for three LED flashes.':'Packet ready';
+ try{
+  await player.play();
+  if(current===revision&&!calibration)status.textContent='Playing encoded packet';
+ }catch(e){if(current===revision)status.textContent='Playback failed: '+e.message;}
+}
+document.getElementById('send').onclick=async()=>{
+ try{
+  const data=packet(); // Validate before replacing an existing transmission.
+  await playBlob(data.blob,false);
+ }catch(e){status.textContent=e.message;}
+};
+document.getElementById('check').onclick=async()=>{
+ // Constant HELLO: unlike the free-text send button, this always matches the
+ // Arduino's exact-message receipt proof, even if the message field changes.
+ const blob=new Blob([AuduinoFSK.calibrationWav(proofBytes)],{type:'audio/wav'});
+ await playBlob(blob,true);
+};
+player.ontimeupdate=()=>{
+ if(mode!=='calibration')return;
+ const elapsed=Math.max(0,Number(player.currentTime)||0);
+ const step=AuduinoFSK.calibrationStepSeconds(proofBytes);
+ const i=Math.min(AuduinoFSK.CALIBRATION_LEVELS.length-1,Math.floor(elapsed/step));
+ const level=Math.round(AuduinoFSK.CALIBRATION_LEVELS[i]*100);
+ status.textContent='Signal check '+(i+1)+'/3: '+level+'%. Watch for three LED flashes.';
+};
+document.getElementById('download').onclick=()=>{
+ try{
+  // Saving audio must not replace the source of an active transmission.
+  const data=packet(),link=document.createElement('a');
+  const href=URL.createObjectURL(data.blob);
+  downloadUrls.add(href);
+  link.href=href;link.download='auduino-packet.wav';link.click();
+  setTimeout(()=>{URL.revokeObjectURL(href);downloadUrls.delete(href);},30000);
+ }catch(e){status.textContent=e.message;}
+};
+document.getElementById('stop').onclick=()=>{
+ ++revision;mode='packet';player.pause();player.currentTime=0;status.textContent='Stopped';
+};
+player.onended=()=>{
+ status.textContent=mode==='calibration'?'Signal check complete':'Packet complete';
+ mode='packet';
+};
+window.addEventListener('pagehide',()=>{
+ ++revision;mode='packet';player.pause();
+ if(playbackUrl)URL.revokeObjectURL(playbackUrl);
+ for(const href of downloadUrls)URL.revokeObjectURL(href);
+ downloadUrls.clear();
+});
+})();
+</script><script>
 (function(){
 const player=document.getElementById('player'),status=document.getElementById('status');
 let playbackUrl=null,revision=0;

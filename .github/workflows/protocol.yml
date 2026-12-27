@@ -19,6 +19,7 @@ jobs:
       - run: node tests/receiver-sync.cjs
       - run: node tests/browser-interaction.cjs
       - run: node tests/legacy-ios-playback.cjs
+      - run: node tests/legacy-ios9-syntax.cjs
       - run: node tests/media-error-recovery.cjs
       - run: node tests/native-replay-safety.cjs
       - run: node tests/comparator-calibration.cjs

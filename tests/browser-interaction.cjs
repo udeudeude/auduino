@@ -11,7 +11,7 @@ const inlineScripts=Array.from(html.matchAll(/<script>([\s\S]*?)<\/script>/g),m=
 const controllers=inlineScripts.filter(source=>source.includes("getElementById('send')"));
 assert.equal(controllers.length,1,'exactly one controller owns playback handlers');
 const js=controllers[0];
-const elements={message:{value:'HELLO'},volume:{value:'0.22'},receiver:{value:'arduino'},send:{},check:{},download:{},stop:{},status:{textContent:'Ready'}};
+const elements={message:{value:'HELLO'},volume:{value:'0.22'},level:{textContent:'45%'},receiver:{value:'arduino'},send:{},check:{},download:{},stop:{},status:{textContent:'Ready'}};
 let changes=0;
 const player={playing:false,currentTime:0,src:'',pause(){this.playing=false;},async play(){this.playing=true;},onended:null};
 Object.defineProperty(player,'src',{get(){return this._src;},set(v){this._src=v;this.playing=false;changes++;}});
@@ -21,6 +21,7 @@ const url={createObjectURL(blob){const id='blob:test-'+(++next);created.set(id,b
 const document={getElementById(id){if(!elements[id])throw Error('unknown '+id);return elements[id];},createElement(tag){assert.equal(tag,'a');return {click(){downloads.push({href:this.href,name:this.download})}};}};
 vm.runInNewContext(js,{document,URL:url,Blob,window:{addEventListener(type,handler){if(type==='pagehide')pagehide=handler;}},AuduinoFSK:F,setTimeout(){}});
 (async()=>{
+  assert.equal(elements.level.textContent,'22%','restored slider value is displayed on load');
   await elements.send.onclick();
   assert.equal(player.playing,true);
   const playingUrl=player.src,sourceChanges=changes;
@@ -101,6 +102,35 @@ vm.runInNewContext(js,{document,URL:url,Blob,window:{addEventListener(type,handl
   elements.receiver.onchange();
   assert.equal(player.playing,false,'reverse switch also stops playback');
   assert.match(elements.status.textContent,/Arduino mode/);
+  // A digital amplitude slider cannot change an already-generated WAV.
+  // Before the repair it misleadingly displayed a lower setting while the
+  // existing signal continued playing at full previous amplitude.
+  await elements.send.onclick();
+  assert(player.playing,'packet active before amplitude adjustment');
+  elements.volume.value='0.68';
+  elements.volume.oninput(); // Older mobile Safari emits input for a dragged range.
+  assert.equal(elements.level.textContent,'68%');
+  assert.equal(player.playing,false,'amplitude adjustment must stop unsafe stale waveform');
+  assert.equal(player.currentTime,0,'amplitude change rewinds old playback');
+  assert.match(elements.status.textContent,/Amplitude changed.*Playback stopped/);
+  player.onended(); // An old media event must not claim that playback completed.
+  assert.match(elements.status.textContent,/Playback stopped/);
+  await elements.send.onclick();
+  assert.equal(player.playing,true,'new packet requires fresh user play gesture');
+  assert.deepEqual(
+    new Uint8Array(await created.get(player.src).arrayBuffer()),
+    new Uint8Array(F.wav([72,69,76,76,79],F.MOBILE_PREAMBLE_BITS,.68)),
+    'new transmission actually uses the indicated 68% digital amplitude'
+  );
+  await elements.check.onclick();
+  assert(player.playing,'calibration active before amplitude change');
+  elements.volume.value='0.22';
+  elements.volume.onchange(); // Also handle Safari's committed range change.
+  assert.equal(player.playing,false,'amplitude change aborts three-stage calibration too');
+  player.currentTime=interval*2.1;
+  player.ontimeupdate();
+  assert.match(elements.status.textContent,/Playback stopped/,
+    'stale calibration progress cannot override stopped warning');
   pagehide();
   assert(revoked.includes(playingUrl),'clean up playback URL on pagehide');
   assert(revoked.includes(downloads[0].href),'clean up temporary download URL on pagehide');

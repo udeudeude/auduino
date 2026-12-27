@@ -54,3 +54,17 @@ Run `node tests/softmodem-comparator.cjs`. This test uses the **actual Auduino P
 With the purely hypothetical phone output of 0.8 V peak at full digital scale and a 0.20 V comparator offset, the former 22% PCM amplitude yields **zero comparator events**, despite valid digital audio. The current 45% default recovers `HELLO` through the modeled comparator. The model also shows that 45% can fail at a lower output level, while 68% recovers, and that a 0.30 V threshold can defeat even 68% on a weak device. These are **test cases, not measurements or success probabilities**. The test also checks binary payloads, small deterministic noise, low-pass smoothing, and clipping.
 
 The approximation does not simulate the exact coupling-capacitor network, output impedance, nonlinear analog comparator propagation delay, cable cross-talk, interrupt contention, or physical connector wiring. A passing software model is **not** proof of actual Arduino reception. If all three levels fail on the bench, verify physical voltages at AIN0 and AIN1 and cable continuity; do not interpret the digital calibration ladder as a voltmeter.
+
+
+## Digital amplitude controls during playback
+
+The displayed **signal amplitude percentage** is the peak digital PCM scaling,
+not a measurement of headphone output voltage or comparator input voltage.
+The WAV's amplitude is fixed when Play packet or Arduino signal check starts;
+moving a browser slider cannot attenuate an already-generated audio file.
+Auduino therefore **stops playback immediately** when that slider changes,
+including during the three-stage calibration. Press **Play packet** again to
+transmit at the newly displayed percentage. The device's physical headphone
+volume is a separate control and must still be set cautiously. This behavior
+prevents a false safety impression that lowering the on-screen slider lowers
+an already-playing modem tone.

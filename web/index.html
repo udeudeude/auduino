@@ -1,41 +1,41 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#111111"><title>Auduino | Audio link lab</title>
-<style>body{background:#111;color:#f2f2f2;font:16px system-ui,sans-serif;max-width:600px;margin:0 auto;padding:24px}button{font:inherit;padding:14px 18px;border:1px solid #aaa;border-radius:8px;background:#252525;color:white;margin:5px 4px 5px 0}button:focus-visible{outline:3px solid #7ef}p{line-height:1.5;color:#ccc}small{color:#aaa}output{font-variant-numeric:tabular-nums}</style></head><body>
-<h1>Auduino</h1><p>Audio link laboratory. These are <strong>diagnostic tones</strong>, not encoded SoftModem packets.</p>
-<button id="low">4,900 Hz</button><button id="high">7,350 Hz</button><button id="alternate">Alternate</button><button id="stop">Stop</button>
-<p>Signal: <output id="status" aria-live="polite">Stopped</output></p>
-<label for="volume">Output level</label> <input id="volume" type="range" min="0" max="0.15" step="0.005" value="0.025"><small> Begin at low volume. Device output level also matters.</small>
-<p>Designed for short, direct headphone connections. Requires user interaction to start audio. Compatible with browsers that support Web Audio; old iOS versions require testing.</p>
-<p><a style="color:#9de" href="https://github.com/udeudeude/auduino/blob/main/docs/circuit.md">Circuit and test procedure</a></p>
-<script>
-let ctx,osc,gain,interval;
-const status=document.querySelector('#status');
-async function start(freq) {
- stop();
- const AudioContextClass=window.AudioContext||window.webkitAudioContext;
- if(!AudioContextClass){status.textContent='Web Audio unavailable';return;}
- ctx=new AudioContextClass(); await ctx.resume();
- osc=ctx.createOscillator(); gain=ctx.createGain();
- osc.type='sine'; osc.frequency.value=freq;
- gain.gain.value=Number(document.querySelector('#volume').value);
- osc.connect(gain).connect(ctx.destination); osc.start();
- status.textContent=freq+' Hz';
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#111111"><title>Auduino | Audio data</title>
+<style>body{background:#111;color:#f2f2f2;font:16px system-ui,sans-serif;max-width:600px;margin:0 auto;padding:24px}button,input{font:inherit}button{padding:14px 18px;border:1px solid #aaa;border-radius:8px;background:#252525;color:white;margin:5px 4px 5px 0}button:focus-visible{outline:3px solid #7ef}p{line-height:1.5;color:#ccc}small{color:#aaa}output{font-variant-numeric:tabular-nums}input[type=text]{padding:12px;background:#222;color:white;border:1px solid #777;width:min(90%,360px)}a{color:#9de}</style></head><body>
+<h1>Auduino</h1><p>Send real SoftModem-compatible digital bytes through a headphone cable. No network is used by the transmitter.</p>
+<label for="message">Message (ASCII)</label><p><input id="message" type="text" maxlength="60" value="HELLO"></p>
+<button id="send">Play packet</button><button id="stop">Stop</button><button id="download">Save WAV</button>
+<p><label for="volume">Signal amplitude</label> <input id="volume" type="range" min="0.03" max="0.7" step="0.01" value="0.22"></p>
+<p>Status: <output id="status" aria-live="polite">Ready</output></p>
+<audio id="player" controls preload="none"></audio>
+<p><small>1225 bits/s · 4900/7350 Hz · 8 data bits, no parity, 1 stop bit · 40-bit preamble. Use the documented SoftModem input circuit. Start with low device headphone volume. Actual reception remains to be tested on hardware.</small></p>
+<p><a href="https://github.com/udeudeude/auduino/blob/main/docs/circuit.md">Circuit and instructions</a></p>
+<script src="fsk.js"></script><script>
+(function(){
+const player=document.getElementById('player'),status=document.getElementById('status');
+let url;
+function build(){
+ const message=document.getElementById('message').value;
+ const bytes=[];
+ for(let i=0;i<message.length;i++){const c=message.charCodeAt(i);if(c>127)throw Error('Use ASCII characters');bytes.push(c);}
+ if(!bytes.length)throw Error('Enter a message');
+ const amplitude=Number(document.getElementById('volume').value);
+ const buffer=AuduinoFSK.wav(bytes,40,amplitude);
+ if(url)URL.revokeObjectURL(url);
+ url=URL.createObjectURL(new Blob([buffer],{type:'audio/wav'}));
+ player.src=url;
+ status.textContent=bytes.length+' bytes encoded';
+ return url;
 }
-function stop(){
- if(interval){clearInterval(interval);interval=null;}
- if(osc){try{osc.stop();osc.disconnect();}catch(e){}osc=null;}
- if(ctx){ctx.close();ctx=null;}
- status.textContent='Stopped';
-}
-document.querySelector('#low').onclick=()=>start(4900);
-document.querySelector('#high').onclick=()=>start(7350);
-document.querySelector('#stop').onclick=stop;
-document.querySelector('#alternate').onclick=async()=>{
- await start(4900);
- if(!osc)return;
- let high=false;
- interval=setInterval(()=>{if(!osc)return;high=!high;osc.frequency.setValueAtTime(high?7350:4900,ctx.currentTime);status.textContent=high?'7,350 Hz':'4,900 Hz';},500);
+document.getElementById('send').onclick=async()=>{
+ try{build();await player.play();status.textContent='Playing encoded packet';}
+ catch(e){status.textContent=e.message;}
 };
-document.querySelector('#volume').oninput=e=>{if(gain)gain.gain.value=Number(e.target.value);};
-document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();});
+document.getElementById('download').onclick=()=>{
+ try{const link=document.createElement('a');link.href=build();link.download='auduino-packet.wav';link.click();}
+ catch(e){status.textContent=e.message;}
+};
+document.getElementById('stop').onclick=()=>{player.pause();player.currentTime=0;status.textContent='Stopped';};
+player.onended=()=>{status.textContent='Packet complete';};
+window.addEventListener('pagehide',()=>{player.pause();if(url)URL.revokeObjectURL(url);});
+})();
 </script></body></html>

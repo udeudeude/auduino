@@ -15,6 +15,10 @@ jobs:
       - run: node tests/browser-interaction.cjs
       - run: node tests/comparator-calibration.cjs
       - run: node tests/webjack-interop.cjs
+      - name: Test original WebJack decoder (pinned upstream)
+        run: |
+          curl --fail --location --silent --show-error --retry 3 --output /tmp/webjack-decoder.js https://raw.githubusercontent.com/publiclab/webjack/90b5a2c2814c54773db755e00fa367bed7ea7dc9/src/decoder.js
+          node tests/upstream-webjack-decode.cjs /tmp/webjack-decoder.js
       - run: node tests/mobile-startup.cjs
       - run: node tests/offline-shell.cjs
   firmware:

@@ -60,6 +60,26 @@ The original SoftModem instructions give a comparator threshold **0.20 V above m
 
 `node tests/softmodem-comparator.cjs` goes beyond frequency-correlation decoding: it independently models the original SoftModem analog comparator's falling edges and 4-microsecond Timer2 receive decisions from the actual generated waveform. It demonstrates both successful byte recovery and plausible analog failures, including conditions where even the highest calibration level cannot decode. **All voltages and channel effects in this test are hypothetical**, not bench measurements. See [the electrical analysis](docs/circuit.md#Adversarial-analog-comparator-receive-model).
 
+
+## Older Safari parsing and offline boundary
+
+Earlier browser control code used modern asynchronous function syntax; Safari
+on iOS 10 cannot parse that syntax, so **none of the packet buttons loaded**,
+even though the sound encoder used older language features. The controller now
+uses ordinary functions and Promise handlers; it also accepts older media
+players whose `play()\` returns no Promise. A rejected or synchronously failed
+play attempt unloads and revokes the unusable WAV instead of leaving a stale
+signal behind, while a late failure from an aborted source cannot overwrite a
+new receiver selection. \`tests/legacy-ios-playback.cjs\` protects these cases
+against regression.
+
+**Offline persistence has a distinct browser floor:** iOS Safari first
+supports service workers in **iOS 11.3**. An iOS 10 device can transmit while
+the web page remains loaded, but cannot install this service-worker offline
+shell for reliable reopening without a network. iOS 11.3+ may cache the app
+over HTTPS, subject to storage eviction and device-specific playback behavior.
+Syntax and simulated media tests are not physical iPad testing.
+
 ## Long-message WebJack compatibility
 
 The pinned original WebJack streaming decoder sometimes silently misreads long

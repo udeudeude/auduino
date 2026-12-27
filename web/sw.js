@@ -1,6 +1,6 @@
 /* Auduino offline application shell. Bump version on every release. */
 'use strict';
-const CACHE_NAME='auduino-shell-v16';
+const CACHE_NAME='auduino-shell-v17';
 const SHELL=['./','./index.html','./fsk.js','./manifest.webmanifest'];
 const scope=new URL(self.registration.scope);
 const shellPaths=new Set(SHELL.map(path=>new URL(path,scope).pathname));
@@ -20,6 +20,9 @@ self.addEventListener('fetch',event=>{
   if(url.origin!==scope.origin||!shellPaths.has(url.pathname))return;
   // Cache first: never block packet control on a failed network.
   // Browser SW updates activate a new versioned cache after installation.
-  event.respondWith(caches.match(request,{ignoreSearch:true})
+  // CacheStorage.match searches ALL origin caches, including those owned by
+  // other workers or leftover older releases. Never mix transmitter versions.
+  event.respondWith(caches.open(CACHE_NAME)
+    .then(cache=>cache.match(request,{ignoreSearch:true}))
     .then(cached=>cached||fetch(request)));
 });

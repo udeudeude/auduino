@@ -13,7 +13,14 @@ function makeWorker(failInstall=false){
   const caches={
     async open(name){
       if(!stores.has(name))stores.set(name,new Map());
-      return {async addAll(assets){
+      return {async match(req,opts){
+        const wanted=new URL(req.url);
+        for(const [key,response] of stores.get(name)){
+          const found=new URL(key);
+          if(found.origin===wanted.origin&&found.pathname===wanted.pathname&&
+             (opts&&opts.ignoreSearch||found.search===wanted.search))return response;
+        }
+      },async addAll(assets){
         if(failInstall)throw Error('installation fetch failed');
         for(const asset of assets){
           if(!online)throw Error('offline');

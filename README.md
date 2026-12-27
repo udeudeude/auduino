@@ -52,6 +52,16 @@ new `CACHE_NAME` in `web/sw.js`. Test simulated offline operation using
 `node tests/offline-shell.cjs`; actual older-iPad offline playback is still
 unverified.
 
+**Cache isolation:** A service worker must fetch offline assets from its **own
+current-version cache**, not a global lookup across the origin's caches.
+The previous global lookup could serve an obsolete `fsk.js` from another
+cache even after the current installation was confirmed complete. The new
+worker isolates lookups; if a current-version asset is missing while offline,
+it fails instead of silently loading a mismatched old asset.
+`tests/offline-shell.cjs` reproduces both failures with a deliberately
+poisoned foreign cache. This is simulated browser testing, not older-iPad
+hardware verification.
+
 The change affects web delivery, **not** the SoftModem byte protocol.
 
 **Receiver switching now interrupts any active transmission**, rather than leaving a long Arduino waveform playing while the interface reports WebJack mode. Playback completion events from an aborted packet are ignored. Test with `node tests/browser-interaction.cjs`.

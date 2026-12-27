@@ -5,12 +5,12 @@
 <label for="message">Message (ASCII)</label><p><input id="message" type="text" maxlength="60" value="HELLO"></p>
 <p><label for="receiver">Receiver</label> <select id="receiver"><option value="arduino">Arduino SoftModem</option><option value="webjack">WebJack browser</option></select></p>
 <button id="send">Play packet</button><button id="check">Arduino signal check</button><button id="stop">Stop</button><button id="download">Save WAV</button>
-<p><small>Arduino uses a 250 ms startup guard against lost mobile audio. WebJack uses a 350 ms LOW-frequency wake-up tone followed by its original 40 ms HIGH carrier; its browser decoder rejects excessively long HIGH carriers. WebJack adds a one-bit LOW flush after the mark trailer so its decoder can deliver the final byte. For an Arduino, signal check sends HELLO at 22%, 45%, then 68%, with pauses. Watch for three Arduino LED flashes; start with low headphone volume.</small></p>
+<p><small>Arduino uses a 250 ms startup guard against lost mobile audio. WebJack uses a 350 ms alternating short-tone wake-up sequence followed by its original 40 ms HIGH carrier; its browser decoder rejects excessively long HIGH carriers. WebJack adds a one-bit LOW flush after the mark trailer so its decoder can deliver the final byte. For an Arduino, signal check sends HELLO at 22%, 45%, then 68%, with pauses. Watch for three Arduino LED flashes; start with low headphone volume.</small></p>
 <p><label for="volume">Signal amplitude</label> <input id="volume" type="range" min="0.03" max="0.7" step="0.01" value="0.45"></p>
 <p>Status: <output id="status" aria-live="polite">Ready</output></p>
 <audio id="player" controls preload="none"></audio>
 <p><small id="offline" aria-live="polite">Offline availability: checking</small></p>
-<p><small>1225 bits/s · 4900/7350 Hz · 8 data bits, no parity, 1 stop bit · 250 ms Arduino carrier or 350 ms LOW wake-up plus original 40 ms WebJack HIGH carrier · 7-bit Arduino mark trailer or 1-bit WebJack mark + 1-bit LOW terminator. The Arduino startup guard is not compatible with WebJack's browser receiver, which limits acquisition carrier length. Select WebJack to preserve its original carrier. Actual playback on an older iPad remains unverified. Use the documented SoftModem input circuit. Start with low device headphone volume. Actual reception remains to be tested on hardware.</small></p>
+<p><small>1225 bits/s · 4900/7350 Hz · 8 data bits, no parity, 1 stop bit · 250 ms Arduino carrier or 350 ms alternating wake-up plus original 40 ms WebJack HIGH carrier · 7-bit Arduino mark trailer or 1-bit WebJack mark + 1-bit LOW terminator. The Arduino startup guard is not compatible with WebJack's browser receiver, which limits acquisition carrier length. Select WebJack to preserve its original carrier. Actual playback on an older iPad remains unverified. Use the documented SoftModem input circuit. Start with low device headphone volume. Actual reception remains to be tested on hardware.</small></p>
 <p><a href="https://github.com/udeudeude/auduino/blob/main/docs/circuit.md">Circuit and instructions</a></p>
 <script src="fsk.js"></script><script>
 (function(){
@@ -58,7 +58,7 @@ document.getElementById('receiver').onchange=()=>{
  ++revision;active=false;mode='packet';player.pause();player.currentTime=0;
  const webjack=document.getElementById('receiver').value==='webjack';
  document.getElementById('check').disabled=webjack;
- status.textContent=webjack?'WebJack mode: LOW wake-up, 40 ms carrier and final-byte flush.':'Arduino mode: 250 ms startup carrier.';
+ status.textContent=webjack?'WebJack mode: alternating wake-up, 40 ms carrier and final-byte flush.':'Arduino mode: 250 ms startup carrier.';
 };
 document.getElementById('check').onclick=async()=>{
  if(document.getElementById('receiver').value!=='arduino'){

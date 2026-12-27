@@ -17,9 +17,13 @@ const POSTAMBLE_BITS=Math.ceil(BAUD*0.005);
 // transition. A single HIGH push symbol followed by one LOW termination symbol
 // is used for the browser receiver. This must not alter Arduino SoftModem mode.
 const WEBJACK_POSTAMBLE_BITS=1, WEBJACK_TERMINATOR_BITS=1;
-// A LOW-frequency wake-up tone absorbs mobile playback startup loss without
-// extending WebJack's strictly bounded HIGH acquisition carrier (12..69 bits).
+// WebJack acquires ANY 12..69-bit tone run, regardless of its frequency.
+// A continuous LOW wake can become a false preamble if its beginning is
+// clipped to 12..69 bits. Alternate four LOW and four HIGH bits instead;
+// no wake run can qualify as a carrier, while the audio route stays active.
+// Keep a final LOW run so the true 49-bit HIGH acquisition carrier is intact.
 const WEBJACK_WAKE_BITS=Math.ceil(BAUD*0.350);
+const WEBJACK_WAKE_BURST_BITS=4;
 // Test three bounded signal levels against the receiver's analogue threshold.
 // Percentages describe PCM full scale, not an assured headphone voltage.
 const CALIBRATION_LEVELS=Object.freeze([0.22,0.45,0.68]);
@@ -29,7 +33,14 @@ function bits(bytes,preamble=PREAMBLE_BITS,postamble=POSTAMBLE_BITS,terminator=0
   if(!Number.isInteger(postamble)||postamble<1||postamble>4096)throw Error('Invalid postamble');
   if(!Number.isInteger(terminator)||terminator<0||terminator>1)throw Error('Invalid terminator');
   if(!Number.isInteger(wake)||wake<0||wake>4096)throw Error('Invalid wake-up');
-  const out=Array(wake).fill(0).concat(Array(preamble).fill(1));
+  const wakeBits=Array(wake).fill(0);
+  if(wake===WEBJACK_WAKE_BITS){
+    const pair=2*WEBJACK_WAKE_BURST_BITS;
+    const paired=Math.floor(wake/pair)*pair;
+    // 429 bits = 53 complete LOW/HIGH pairs + 5 final LOW bits.
+    for(let i=0;i<paired;i++)wakeBits[i]=Math.floor(i/WEBJACK_WAKE_BURST_BITS)%2;
+  }
+  const out=wakeBits.concat(Array(preamble).fill(1));
   for(const b of bytes){
     if(!Number.isInteger(b)||b<0||b>255)throw Error('Invalid byte');
     out.push(0);
@@ -83,7 +94,7 @@ function calibrationWav(bytes){
   waves.forEach((wave,i)=>joined.set(wave,i*stride));
   return wavFromSamples(joined);
 }
-const api={RATE,BAUD,SAMPLES_PER_BIT,PREAMBLE_BITS,MOBILE_PREAMBLE_BITS,POSTAMBLE_BITS,WEBJACK_POSTAMBLE_BITS,WEBJACK_TERMINATOR_BITS,WEBJACK_WAKE_BITS,CALIBRATION_LEVELS,CALIBRATION_GAP_SAMPLES,bits,samples,wav,calibrationWav,calibrationStepSeconds};
+const api={RATE,BAUD,SAMPLES_PER_BIT,PREAMBLE_BITS,MOBILE_PREAMBLE_BITS,POSTAMBLE_BITS,WEBJACK_POSTAMBLE_BITS,WEBJACK_TERMINATOR_BITS,WEBJACK_WAKE_BITS,WEBJACK_WAKE_BURST_BITS,CALIBRATION_LEVELS,CALIBRATION_GAP_SAMPLES,bits,samples,wav,calibrationWav,calibrationStepSeconds};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 else root.AuduinoFSK=api;
 })(typeof window!=='undefined'?window:this);

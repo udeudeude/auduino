@@ -89,7 +89,7 @@ async function browserWav(message){
     const actual=await browserWav(message);
     assert.equal(actual.length,
       (F.WEBJACK_WAKE_BITS+F.PREAMBLE_BITS+expected.length*10+F.WEBJACK_POSTAMBLE_BITS+F.WEBJACK_TERMINATOR_BITS)*36);
-    for(const clippedMs of [0,75,150,220,300,315,330,340]){
+    for(const clippedMs of [0,75,150,220,285,300,315,330,340]){
       const clipped=actual.subarray(Math.round(44100*clippedMs/1000));
       assert.deepEqual(listen(clipped),expected,
         'unmodified upstream WebJack must receive full packet with '+clippedMs+' ms missing from start');
@@ -99,6 +99,14 @@ async function browserWav(message){
     assert.notDeepEqual(listen(unguarded.subarray(Math.round(44100*.075))),expected,
       'old browser mode loses packet after 75ms of startup clipping');
     if(message==='HELLO'){
+      // Regression: a full-length continuous LOW wake is still vulnerable.
+      // 428 bits makes a legacy continuous wake without invoking the new
+      // alternating-wake constant of 429 bits.
+      const oldLowWake=F.samples(expected,F.PREAMBLE_BITS,.45,
+        F.WEBJACK_POSTAMBLE_BITS,F.WEBJACK_TERMINATOR_BITS,F.WEBJACK_WAKE_BITS-1);
+      const oldFailures=[300,315,330,340].filter(ms=>
+        JSON.stringify(listen(oldLowWake.subarray(Math.round(44100*ms/1000))))!==JSON.stringify(expected));
+      assert(oldFailures.length>0,'old continuous LOW wake must reproduce false acquisition');
       // Original WebJack PREAMBLE state checks run length, not tone polarity.
       // A clipped 250ms LOW wake leaves ~37 bits, within its 12..69 window,
       // falsely acquiring before the real 49-bit HIGH preamble.
@@ -107,13 +115,13 @@ async function browserWav(message){
       assert.notDeepEqual(listen(insufficientWake.subarray(Math.round(44100*.220))),expected,
         '250ms LOW wake falsely acquires when clipped to a 30ms run');
     }
-    console.log('PASS: original WebJack decoder received exact '+message+' even after 220ms startup clipping');
+    console.log('PASS: original WebJack decoder received exact '+message+' even after 340ms startup clipping');
   }
   const binary=[0,255,85,170,1,128];
   for(const data of [[0],[255],binary]){
     const guarded=F.samples(data,F.PREAMBLE_BITS,.45,
       F.WEBJACK_POSTAMBLE_BITS,F.WEBJACK_TERMINATOR_BITS,F.WEBJACK_WAKE_BITS);
-    for(const clippedMs of [0,150,220]){
+    for(const clippedMs of [0,150,220,300,330,340]){
       assert.deepEqual(listen(guarded.subarray(Math.round(44100*clippedMs/1000))),data,
         'real upstream WebJack preserves raw bytes and wake guard after '+clippedMs+'ms clipping');
     }

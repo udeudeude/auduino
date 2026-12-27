@@ -79,8 +79,17 @@ async function actual(){
  await elems.send.onclick();
  const webjack=await actual();
  assert.equal(F.WEBJACK_WAKE_BITS,429,'350 ms LOW mobile wake-up');
- for(let bit=0;bit<F.WEBJACK_WAKE_BITS;bit++)
-  assert(!isHigh(webjack,bit),'wake-up must be LOW at bit '+bit);
+ const burst=4,paired=Math.floor(F.WEBJACK_WAKE_BITS/(burst*2))*(burst*2);
+ let last=null,run=0,maxRun=0;
+ for(let bit=0;bit<F.WEBJACK_WAKE_BITS;bit++){
+  const high=isHigh(webjack,bit);
+  const expected=bit<paired?Math.floor(bit/burst)%2===1:false;
+  assert.equal(high,expected,'wake-up burst tone at bit '+bit);
+  run=high===last?run+1:1;
+  maxRun=Math.max(maxRun,run);
+  last=high;
+ }
+ assert(maxRun<12,'wake-up must never impersonate upstream WebJack 12-bit acquisition');
  for(let bit=F.WEBJACK_WAKE_BITS;bit<F.WEBJACK_WAKE_BITS+49;bit++)
   assert(isHigh(webjack,bit),'original WebJack carrier must stay HIGH at bit '+bit);
  assert(!isHigh(webjack,F.WEBJACK_WAKE_BITS+49),'first payload start bit LOW');
@@ -105,6 +114,6 @@ async function actual(){
  assert.equal(elems.check.disabled,false);
  await elems.send.onclick();
  assert.equal(markRun(await actual()),307,'switching back restores guard');
- console.log('PASS: real browser + WAV preserve WebJack 49-bit carrier after 429-bit LOW wake-up');
+ console.log('PASS: real browser + WAV preserve WebJack 49-bit carrier after bounded 429-bit alternating wake-up');
  console.log('PASS: independent audio decode, compatibility limits, receiver switching and diagnostic isolation');
 })().catch(e=>{console.error(e);process.exitCode=1});

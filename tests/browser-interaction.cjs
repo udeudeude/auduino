@@ -5,8 +5,12 @@ const vm=require('node:vm');
 const path=require('node:path');
 const F=require('../web/fsk.js');
 const html=fs.readFileSync(path.join(__dirname,'../web/index.html'),'utf8');
-const js=html.match(/<script>([\s\S]*?)<\/script>/)?.[1];
-assert(js,'inline browser-controller script exists');
+// Check every inline script: a duplicate previously overrode event handlers
+// while the old test silently executed only the first copy.
+const inlineScripts=Array.from(html.matchAll(/<script>([\s\S]*?)<\/script>/g),m=>m[1]);
+const controllers=inlineScripts.filter(source=>source.includes("getElementById('send')"));
+assert.equal(controllers.length,1,'exactly one controller owns playback handlers');
+const js=controllers[0];
 const elements={message:{value:'HELLO'},volume:{value:'0.22'},send:{},check:{},download:{},stop:{},status:{textContent:'Ready'}};
 let changes=0;
 const player={playing:false,currentTime:0,src:'',pause(){this.playing=false;},async play(){this.playing=true;},onended:null};
@@ -61,9 +65,18 @@ vm.runInNewContext(js,{document,URL:url,Blob,window:{addEventListener(type,handl
   player.currentTime=interval*2.1;
   player.ontimeupdate();
   assert.match(elements.status.textContent,/3\/3: 68%/);
+  player.onended();
+  assert.equal(elements.status.textContent,'Signal check complete','calibration must not be relabeled a packet');
   elements.stop.onclick();
   assert.equal(elements.status.textContent,'Stopped');
   assert.equal(player.playing,false);
+  player.currentTime=interval*1.1;
+  player.ontimeupdate();
+  assert.equal(elements.status.textContent,'Stopped','stopped calibration must not keep updating status');
+  elements.message.value='HELLO';
+  await elements.send.onclick();
+  player.onended();
+  assert.equal(elements.status.textContent,'Packet complete','subsequent normal packet must use packet status');
   pagehide();
   assert(revoked.includes(playingUrl),'clean up playback URL on pagehide');
   assert(revoked.includes(downloads[0].href),'clean up temporary download URL on pagehide');

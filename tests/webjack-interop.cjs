@@ -79,7 +79,11 @@ async function actual(){
  await elems.send.onclick();
  const webjack=await actual();
  assert.equal(F.WEBJACK_WAKE_BITS,429,'350 ms LOW mobile wake-up');
- const burst=4,paired=Math.floor(F.WEBJACK_WAKE_BITS/(burst*2))*(burst*2);
+ const burst=4,paired=Math.floor((F.WEBJACK_WAKE_BITS-1)/(burst*2))*(burst*2);
+ assert(F.bits([],F.PREAMBLE_BITS,1,0,F.WEBJACK_WAKE_BITS).slice(0,F.WEBJACK_WAKE_BITS).every(b=>b===0),
+   'legacy/custom callers still get continuous LOW unless bursts are explicit');
+ assert(F.bits([],F.PREAMBLE_BITS,1,0,F.WEBJACK_WAKE_BITS,'bursts').slice(0,F.WEBJACK_WAKE_BITS).some(b=>b===1),
+   'explicit burst wake is available in low-level encoder');
  let last=null,run=0,maxRun=0;
  for(let bit=0;bit<F.WEBJACK_WAKE_BITS;bit++){
   const high=isHigh(webjack,bit);

@@ -28,16 +28,18 @@ const WEBJACK_WAKE_BURST_BITS=4;
 // Percentages describe PCM full scale, not an assured headphone voltage.
 const CALIBRATION_LEVELS=Object.freeze([0.22,0.45,0.68]);
 const CALIBRATION_GAP_SAMPLES=RATE*2; // Allow the Uno's three LED flashes to finish.
-function bits(bytes,preamble=PREAMBLE_BITS,postamble=POSTAMBLE_BITS,terminator=0,wake=0){
+function bits(bytes,preamble=PREAMBLE_BITS,postamble=POSTAMBLE_BITS,terminator=0,wake=0,wakePattern='low'){
   if(!Number.isInteger(preamble)||preamble<1||preamble>4096)throw Error('Invalid preamble');
   if(!Number.isInteger(postamble)||postamble<1||postamble>4096)throw Error('Invalid postamble');
   if(!Number.isInteger(terminator)||terminator<0||terminator>1)throw Error('Invalid terminator');
   if(!Number.isInteger(wake)||wake<0||wake>4096)throw Error('Invalid wake-up');
+  if(wakePattern!=='low'&&wakePattern!=='bursts')throw Error('Invalid wake pattern');
   const wakeBits=Array(wake).fill(0);
-  if(wake===WEBJACK_WAKE_BITS){
+  if(wakePattern==='bursts'&&wake>0){
     const pair=2*WEBJACK_WAKE_BURST_BITS;
-    const paired=Math.floor(wake/pair)*pair;
-    // 429 bits = 53 complete LOW/HIGH pairs + 5 final LOW bits.
+    // Keep at least one trailing LOW bit, even for a whole-number-of-pairs
+    // wake length. This prevents the final HIGH burst merging with carrier.
+    const paired=Math.floor((wake-1)/pair)*pair;
     for(let i=0;i<paired;i++)wakeBits[i]=Math.floor(i/WEBJACK_WAKE_BURST_BITS)%2;
   }
   const out=wakeBits.concat(Array(preamble).fill(1));
@@ -51,9 +53,9 @@ function bits(bytes,preamble=PREAMBLE_BITS,postamble=POSTAMBLE_BITS,terminator=0
   for(let i=0;i<terminator;i++)out.push(0);
   return out;
 }
-function samples(bytes,preamble=PREAMBLE_BITS,amplitude=0.22,postamble=POSTAMBLE_BITS,terminator=0,wake=0){
+function samples(bytes,preamble=PREAMBLE_BITS,amplitude=0.22,postamble=POSTAMBLE_BITS,terminator=0,wake=0,wakePattern='low'){
   if(!(amplitude>0&&amplitude<=0.8))throw Error('Invalid amplitude');
-  const sequence=bits(bytes,preamble,postamble,terminator,wake);
+  const sequence=bits(bytes,preamble,postamble,terminator,wake,wakePattern);
   const pcm=new Int16Array(sequence.length*SAMPLES_PER_BIT);
   let phase=0, index=0;
   for(const bit of sequence){
@@ -78,8 +80,8 @@ function wavFromSamples(pcm){
   for(let i=0;i<pcm.length;i++)view.setInt16(44+i*2,pcm[i],true);
   return buffer;
 }
-function wav(bytes,preamble=PREAMBLE_BITS,amplitude=0.22,postamble=POSTAMBLE_BITS,terminator=0,wake=0){
-  return wavFromSamples(samples(bytes,preamble,amplitude,postamble,terminator,wake));
+function wav(bytes,preamble=PREAMBLE_BITS,amplitude=0.22,postamble=POSTAMBLE_BITS,terminator=0,wake=0,wakePattern='low'){
+  return wavFromSamples(samples(bytes,preamble,amplitude,postamble,terminator,wake,wakePattern));
 }
 // A single user-initiated audio playback avoids a second iOS gesture to start
 // subsequent calibration levels. Every stage contains a fresh carrier and the

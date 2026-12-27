@@ -31,7 +31,7 @@ function packet(){
  const trailer=webjack?AuduinoFSK.WEBJACK_POSTAMBLE_BITS:AuduinoFSK.POSTAMBLE_BITS;
  const terminator=webjack?AuduinoFSK.WEBJACK_TERMINATOR_BITS:0;
  const wake=webjack?AuduinoFSK.WEBJACK_WAKE_BITS:0;
- return {bytes,blob:new Blob([AuduinoFSK.wav(bytes,preamble,amplitude,trailer,terminator,wake)],{type:'audio/wav'})};
+ return {bytes,blob:new Blob([AuduinoFSK.wav(bytes,preamble,amplitude,trailer,terminator,wake,webjack?'bursts':'low')],{type:'audio/wav'})};
 }
 async function playBlob(blob,calibration){
  const current=++revision;

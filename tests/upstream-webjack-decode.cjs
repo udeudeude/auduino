@@ -100,10 +100,9 @@ async function browserWav(message){
       'old browser mode loses packet after 75ms of startup clipping');
     if(message==='HELLO'){
       // Regression: a full-length continuous LOW wake is still vulnerable.
-      // 428 bits makes a legacy continuous wake without invoking the new
-      // alternating-wake constant of 429 bits.
+      // The original continuous-LOW wake must still be reproducible explicitly.
       const oldLowWake=F.samples(expected,F.PREAMBLE_BITS,.45,
-        F.WEBJACK_POSTAMBLE_BITS,F.WEBJACK_TERMINATOR_BITS,F.WEBJACK_WAKE_BITS-1);
+        F.WEBJACK_POSTAMBLE_BITS,F.WEBJACK_TERMINATOR_BITS,F.WEBJACK_WAKE_BITS,'low');
       const oldFailures=[300,315,330,340].filter(ms=>
         JSON.stringify(listen(oldLowWake.subarray(Math.round(44100*ms/1000))))!==JSON.stringify(expected));
       assert(oldFailures.length>0,'old continuous LOW wake must reproduce false acquisition');
@@ -120,7 +119,7 @@ async function browserWav(message){
   const binary=[0,255,85,170,1,128];
   for(const data of [[0],[255],binary]){
     const guarded=F.samples(data,F.PREAMBLE_BITS,.45,
-      F.WEBJACK_POSTAMBLE_BITS,F.WEBJACK_TERMINATOR_BITS,F.WEBJACK_WAKE_BITS);
+      F.WEBJACK_POSTAMBLE_BITS,F.WEBJACK_TERMINATOR_BITS,F.WEBJACK_WAKE_BITS,'bursts');
     for(const clippedMs of [0,150,220,300,330,340]){
       assert.deepEqual(listen(guarded.subarray(Math.round(44100*clippedMs/1000))),data,
         'real upstream WebJack preserves raw bytes and wake guard after '+clippedMs+'ms clipping');

@@ -73,6 +73,28 @@ The original SoftModem instructions give a comparator threshold **0.20 V above m
 `node tests/softmodem-comparator.cjs` goes beyond frequency-correlation decoding: it independently models the original SoftModem analog comparator's falling edges and 4-microsecond Timer2 receive decisions from the actual generated waveform. It demonstrates both successful byte recovery and plausible analog failures, including conditions where even the highest calibration level cannot decode. **All voltages and channel effects in this test are hypothetical**, not bench measurements. See [the electrical analysis](docs/circuit.md#Adversarial-analog-comparator-receive-model).
 
 
+## iOS 9.3 transmitter syntax boundary
+
+The browser transmitter previously used arrow functions, block-scoped declarations,
+default parameters, and concise object properties. **Safari on iOS 9.3
+cannot parse arrow functions**, so both the audio encoder and controller
+failed before playback could begin. The shipped `web/fsk.js` and the two
+inline scripts now use conservative older-JavaScript syntax, preserving
+the same 1225-baud waveforms, default parameters, WebJack framing,
+and user-initiated playback controls. `node tests/legacy-ios9-syntax.cjs`
+guards the served scripts against this parse-time regression.
+
+This is **source compatibility**, not verified physical playback on iOS 9.
+Older WebKit versions may still refuse WAV playback from a Blob URL;
+a browser reporting a media-decoder error is different from an electrical
+SoftModem receiver failure. Do not treat passing Node tests as proof of
+iOS 9 media playback. **iOS 9 cannot install this service-worker offline
+shell**; reliable app restart offline requires iOS 11.3 or later and actual
+device validation. Once the page is loaded, waveform generation uses no network.
+Relevant references: [WebKit's iOS 9 feature announcement](https://webkit.org/blog/4054/es6-in-webkit/),
+[Safari arrow-function support](https://caniuse.com/arrow-functions), and
+[WebKit's historical Blob-audio report](https://bugs.webkit.org/show_bug.cgi?id=198015).
+
 ## Older Safari parsing and offline boundary
 
 Earlier browser control code used modern asynchronous function syntax; Safari

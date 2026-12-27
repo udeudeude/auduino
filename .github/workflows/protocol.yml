@@ -12,4 +12,4 @@ jobs:
           node-version: '22'
       - run: node tests/independent-fsk-decode.cjs
       - run: node tests/receiver-sync.cjs
-      - run: node tests/browser-interaction.cjs
+      - run: node tests/browser-interaction.cjs\n  firmware:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - run: c++ -std=c++11 -Wall -Wextra -Werror -pedantic tests/firmware-receipt.cpp -o /tmp/auduino-firmware-receipt && /tmp/auduino-firmware-receipt\n      - uses: arduino/setup-arduino-cli@v2\n      - run: arduino-cli core update-index\n      - run: arduino-cli core install arduino:avr\n      - run: arduino-cli lib install SoftModem\n      - run: arduino-cli compile --fqbn arduino:avr:uno firmware/auduino_bridge

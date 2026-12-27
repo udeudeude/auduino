@@ -1,27 +1,35 @@
-// Auduino first-stage SoftModem receive/transmit bridge.
+// Auduino first-stage raw SoftModem receive test.
 // Requires arms22 SoftModem library on an ATmega328P Arduino Uno.
-// USB Serial is for bench diagnostics only; the final system needs no computer.
+// The built-in LED flashes three times ONLY when the exact bytes HELLO arrive.
+// USB Serial is an optional diagnostic; the confirmation works standalone.
 #include <SoftModem.h>
+#include "ReceiptProof.h"
+
 SoftModem modem;
+ReceiptProof proof;
 unsigned long received = 0;
+
 void setup() {
   pinMode(LED_BUILTIN, OUTPUT);
+  digitalWrite(LED_BUILTIN, LOW);
   Serial.begin(115200);
   modem.begin();
-  Serial.println(F("Auduino SoftModem ready"));
+  Serial.println(F("Auduino SoftModem ready; transmit HELLO"));
 }
+
 void loop() {
   while (modem.available()) {
     int value = modem.read();
     if (value < 0) break;
     ++received;
-    digitalWrite(LED_BUILTIN, !digitalRead(LED_BUILTIN));
+    bool matched = proof.consume(static_cast<uint8_t>(value), millis());
     Serial.print(F("RX #"));
     Serial.print(received);
     Serial.print(F(": 0x"));
     if (value < 16) Serial.print('0');
     Serial.println(value, HEX);
-    // Echo only once a bidirectional TRRS interface has been verified.
-    // modem.write((uint8_t)value);
+    if (matched) Serial.println(F("CONFIRMED: exact HELLO received"));
+    // Echo remains disabled pending electrical verification of the mic return.
   }
+  digitalWrite(LED_BUILTIN, proof.led(millis()) ? HIGH : LOW);
 }

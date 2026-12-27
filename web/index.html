@@ -14,11 +14,11 @@
 <p><a href="https://github.com/udeudeude/auduino/blob/main/docs/circuit.md">Circuit and instructions</a></p>
 <script src="fsk.js"></script><script>
 (function(){
-const player=document.getElementById('player'),status=document.getElementById('status');
-const proofBytes=[72,69,76,76,79]; // The unmodified Uno firmware confirms HELLO.
-let playbackUrl=null,revision=0,mode='packet',active=false;
-const downloadUrls=new Set();
-const volume=document.getElementById('volume'),level=document.getElementById('level');
+var player=document.getElementById('player'),status=document.getElementById('status');
+var proofBytes=[72,69,76,76,79]; // The unmodified Uno firmware confirms HELLO.
+var playbackUrl=null,revision=0,mode='packet',active=false;
+var downloadUrls=new Set();
+var volume=document.getElementById('volume'),level=document.getElementById('level');
 // Pausing is NOT enough: <audio controls> can replay an old incompatible or
 // higher-amplitude WAV after settings change, Stop, or packet completion.
 // Explicitly unload the source and revoke its URL before allowing a new Play.
@@ -31,7 +31,7 @@ function clearPlayback(){
  if(playbackUrl){URL.revokeObjectURL(playbackUrl);playbackUrl=null;}
 }
 function onAmplitudeChange(){
- const value=Number(volume.value);
+ var value=Number(volume.value);
  level.textContent=Number.isFinite(value)?Math.round(value*100)+'%':'Invalid amplitude';
  if(playbackUrl){
   clearPlayback();
@@ -40,30 +40,30 @@ function onAmplitudeChange(){
 }
 volume.oninput=onAmplitudeChange;
 volume.onchange=onAmplitudeChange;
-document.getElementById('message').oninput=()=>{
+document.getElementById('message').oninput=function(){
  if(!playbackUrl)return;
  clearPlayback();
  status.textContent='Message changed. Playback stopped. Press Play packet to send the new message.';
 };
 onAmplitudeChange();
 function packet(){
- const message=document.getElementById('message').value;
- const bytes=[];
- for(let i=0;i<message.length;i++){const c=message.charCodeAt(i);if(c>127)throw Error('Use ASCII characters');bytes.push(c);}
+ var message=document.getElementById('message').value;
+ var bytes=[];
+ for(var i=0;i<message.length;i++){var c=message.charCodeAt(i);if(c>127)throw Error('Use ASCII characters');bytes.push(c);}
  if(!bytes.length)throw Error('Enter a message');
- const amplitude=Number(document.getElementById('volume').value);
- const receiver=document.getElementById('receiver').value;
+ var amplitude=Number(document.getElementById('volume').value);
+ var receiver=document.getElementById('receiver').value;
  if(receiver!=='arduino'&&receiver!=='webjack')throw Error('Unknown receiver');
- const webjack=receiver==='webjack';
- const audio=webjack?AuduinoFSK.webjackWav(bytes,amplitude):
+ var webjack=receiver==='webjack';
+ var audio=webjack?AuduinoFSK.webjackWav(bytes,amplitude):
    AuduinoFSK.wav(bytes,AuduinoFSK.MOBILE_PREAMBLE_BITS,amplitude);
- return {bytes,blob:new Blob([audio],{type:'audio/wav'})};
+ return {bytes:bytes,blob:new Blob([audio],{type:'audio/wav'})};
 }
 // Safari on iOS 10 cannot parse modern function syntax, and old media play()
 // may return void rather than a Promise. Promise.resolve handles both safely.
 function playBlob(blob,calibration){
  clearPlayback();
- const current=++revision;
+ var current=++revision;
  function failed(error){
   if(current!==revision)return; // Ignore failure from an aborted source.
   clearPlayback(); // A rejected play must not leave a replayable stale WAV.
@@ -75,7 +75,7 @@ function playBlob(blob,calibration){
   active=true;
   player.src=playbackUrl;
   status.textContent=calibration?'Signal check 1/3: 22%. Watch for three LED flashes.':'Packet ready';
-  return Promise.resolve(player.play()).then(()=>{
+  return Promise.resolve(player.play()).then(function(){
    if(current===revision&&!calibration)status.textContent='Playing encoded packet';
   },failed);
  }catch(error){
@@ -83,93 +83,93 @@ function playBlob(blob,calibration){
   return Promise.resolve();
  }
 }
-document.getElementById('send').onclick=()=>{
+document.getElementById('send').onclick=function(){
  try{
-  const data=packet(); // Validate before replacing an existing transmission.
+  var data=packet(); // Validate before replacing an existing transmission.
   return playBlob(data.blob,false);
  }catch(e){status.textContent=e.message;return Promise.resolve();}
 };
-document.getElementById('receiver').onchange=()=>{
+document.getElementById('receiver').onchange=function(){
  // A mode change must also remove the old WAV from native replay controls.
  clearPlayback();
- const webjack=document.getElementById('receiver').value==='webjack';
+ var webjack=document.getElementById('receiver').value==='webjack';
  document.getElementById('check').disabled=webjack;
  status.textContent=webjack?'WebJack mode: alternating wake-up, 40 ms carrier and final-byte flush.':'Arduino mode: 250 ms startup carrier.';
 };
-document.getElementById('check').onclick=()=>{
+document.getElementById('check').onclick=function(){
  if(document.getElementById('receiver').value!=='arduino'){
   status.textContent='Signal check needs an Arduino receiver.';
   return Promise.resolve();
  }
  // Constant HELLO: unlike the free-text send button, this always matches the
  // Arduino's exact-message receipt proof, even if the message field changes.
- const blob=new Blob([AuduinoFSK.calibrationWav(proofBytes)],{type:'audio/wav'});
+ var blob=new Blob([AuduinoFSK.calibrationWav(proofBytes)],{type:'audio/wav'});
  return playBlob(blob,true);
 };
-player.ontimeupdate=()=>{
+player.ontimeupdate=function(){
  if(mode!=='calibration')return;
- const elapsed=Math.max(0,Number(player.currentTime)||0);
- const step=AuduinoFSK.calibrationStepSeconds(proofBytes);
- const i=Math.min(AuduinoFSK.CALIBRATION_LEVELS.length-1,Math.floor(elapsed/step));
- const level=Math.round(AuduinoFSK.CALIBRATION_LEVELS[i]*100);
+ var elapsed=Math.max(0,Number(player.currentTime)||0);
+ var step=AuduinoFSK.calibrationStepSeconds(proofBytes);
+ var i=Math.min(AuduinoFSK.CALIBRATION_LEVELS.length-1,Math.floor(elapsed/step));
+ var level=Math.round(AuduinoFSK.CALIBRATION_LEVELS[i]*100);
  status.textContent='Signal check '+(i+1)+'/3: '+level+'%. Watch for three LED flashes.';
 };
-document.getElementById('download').onclick=()=>{
+document.getElementById('download').onclick=function(){
  try{
   // Saving audio must not replace the source of an active transmission.
-  const data=packet(),link=document.createElement('a');
-  const href=URL.createObjectURL(data.blob);
+  var data=packet(),link=document.createElement('a');
+  var href=URL.createObjectURL(data.blob);
   downloadUrls.add(href);
   link.href=href;link.download='auduino-packet.wav';link.click();
-  setTimeout(()=>{URL.revokeObjectURL(href);downloadUrls.delete(href);},30000);
+  setTimeout(function(){URL.revokeObjectURL(href);downloadUrls.delete(href);},30000);
  }catch(e){status.textContent=e.message;}
 };
-document.getElementById('stop').onclick=()=>{
+document.getElementById('stop').onclick=function(){
  clearPlayback();status.textContent='Stopped';
 };
 // On older Safari, play() may return void even though the media decoder
 // fails later. A successful call to play() is NOT evidence that WAV audio
 // actually played. Report asynchronous HTMLMediaElement errors and unload
 // the failed source, otherwise users may misdiagnose a functioning cable.
-player.onerror=()=>{
+player.onerror=function(){
  if(!active||!player.error)return;
  // An event queued for a previously unloaded source must not interrupt a
  // replacement transmission; currentSrc can be empty before media loads.
  if(player.currentSrc&&playbackUrl&&player.currentSrc!==playbackUrl)return;
- const code=Number(player.error.code)||0;
- const reason=code===1?'audio playback was aborted':
+ var code=Number(player.error.code)||0;
+ var reason=code===1?'audio playback was aborted':
    code===2?'audio media could not load':
    code===3?'audio decoding failed':
    code===4?'WAV audio is unsupported by this browser':'unknown audio error';
  clearPlayback();
  status.textContent='Playback failed: '+reason+' (media error '+code+').';
 };
-player.onended=()=>{
+player.onended=function(){
  // A queued ended event from an earlier source must not stop a new packet.
  if(!active||player.ended===false)return;
- const finishedMode=mode;
+ var finishedMode=mode;
  clearPlayback();
  status.textContent=finishedMode==='calibration'?'Signal check complete':'Packet complete';
 };
-window.addEventListener('pagehide',()=>{
+window.addEventListener('pagehide',function(){
  clearPlayback();
- for(const href of downloadUrls)URL.revokeObjectURL(href);
+ downloadUrls.forEach(function(href){URL.revokeObjectURL(href);});
  downloadUrls.clear();
 });
 })();
 </script><script>
 (function(){
- const label=document.getElementById('offline');
+ var label=document.getElementById('offline');
  if(typeof navigator==='undefined'||!('serviceWorker' in navigator)||location.protocol==='file:'){
    label.textContent='Offline restart unavailable here (iOS Safari requires 11.3+ and HTTPS). The loaded page can still send.';
    return;
  }
  // ready can describe an older surviving worker while the current installation
  // has failed or is still pending. Confirm ALL assets in this release's cache.
- const expectedCache='auduino-shell-v17';
- const requiredAssets=['./','./index.html','./fsk.js','./manifest.webmanifest'];
- let verified=false;
- const watchdog=setTimeout(function(){
+ var expectedCache='auduino-shell-v18';
+ var requiredAssets=['./','./index.html','./fsk.js','./manifest.webmanifest'];
+ var verified=false;
+ var watchdog=setTimeout(function(){
    if(!verified)label.textContent='Offline setup pending. Stay online and reload before disconnecting.';
  },8000);
  function verifyCurrentShell(){
@@ -200,7 +200,7 @@ window.addEventListener('pagehide',()=>{
    .then(function(){return waitForCurrentShell(0);})
    .then(function(){
      verified=true;clearTimeout(watchdog);
-     const standalone=Boolean(navigator.standalone)||
+     var standalone=Boolean(navigator.standalone)||
        (typeof window.matchMedia==='function'&&window.matchMedia('(display-mode: standalone)').matches);
      label.textContent=standalone?
        'Offline ready in this Home Screen app while storage is retained.':

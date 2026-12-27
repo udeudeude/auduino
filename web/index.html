@@ -59,24 +59,35 @@ function packet(){
    AuduinoFSK.wav(bytes,AuduinoFSK.MOBILE_PREAMBLE_BITS,amplitude);
  return {bytes,blob:new Blob([audio],{type:'audio/wav'})};
 }
-async function playBlob(blob,calibration){
+// Safari on iOS 10 cannot parse modern function syntax, and old media play()
+// may return void rather than a Promise. Promise.resolve handles both safely.
+function playBlob(blob,calibration){
  clearPlayback();
  const current=++revision;
- playbackUrl=URL.createObjectURL(blob);
- mode=calibration?'calibration':'packet';
- active=true;
- player.src=playbackUrl;
- status.textContent=calibration?'Signal check 1/3: 22%. Watch for three LED flashes.':'Packet ready';
+ function failed(error){
+  if(current!==revision)return; // Ignore failure from an aborted source.
+  clearPlayback(); // A rejected play must not leave a replayable stale WAV.
+  status.textContent='Playback failed: '+(error&&error.message?error.message:String(error));
+ }
  try{
-  await player.play();
-  if(current===revision&&!calibration)status.textContent='Playing encoded packet';
- }catch(e){if(current===revision){active=false;status.textContent='Playback failed: '+e.message;}}
+  playbackUrl=URL.createObjectURL(blob);
+  mode=calibration?'calibration':'packet';
+  active=true;
+  player.src=playbackUrl;
+  status.textContent=calibration?'Signal check 1/3: 22%. Watch for three LED flashes.':'Packet ready';
+  return Promise.resolve(player.play()).then(()=>{
+   if(current===revision&&!calibration)status.textContent='Playing encoded packet';
+  },failed);
+ }catch(error){
+  failed(error);
+  return Promise.resolve();
+ }
 }
-document.getElementById('send').onclick=async()=>{
+document.getElementById('send').onclick=()=>{
  try{
   const data=packet(); // Validate before replacing an existing transmission.
-  await playBlob(data.blob,false);
- }catch(e){status.textContent=e.message;}
+  return playBlob(data.blob,false);
+ }catch(e){status.textContent=e.message;return Promise.resolve();}
 };
 document.getElementById('receiver').onchange=()=>{
  // A mode change must also remove the old WAV from native replay controls.
@@ -85,15 +96,15 @@ document.getElementById('receiver').onchange=()=>{
  document.getElementById('check').disabled=webjack;
  status.textContent=webjack?'WebJack mode: alternating wake-up, 40 ms carrier and final-byte flush.':'Arduino mode: 250 ms startup carrier.';
 };
-document.getElementById('check').onclick=async()=>{
+document.getElementById('check').onclick=()=>{
  if(document.getElementById('receiver').value!=='arduino'){
   status.textContent='Signal check needs an Arduino receiver.';
-  return;
+  return Promise.resolve();
  }
  // Constant HELLO: unlike the free-text send button, this always matches the
  // Arduino's exact-message receipt proof, even if the message field changes.
  const blob=new Blob([AuduinoFSK.calibrationWav(proofBytes)],{type:'audio/wav'});
- await playBlob(blob,true);
+ return playBlob(blob,true);
 };
 player.ontimeupdate=()=>{
  if(mode!=='calibration')return;
@@ -133,7 +144,7 @@ window.addEventListener('pagehide',()=>{
 (function(){
  const label=document.getElementById('offline');
  if(typeof navigator==='undefined'||!('serviceWorker' in navigator)||location.protocol==='file:'){
-   label.textContent='Offline caching requires a supported browser and HTTPS.';
+   label.textContent='Offline restart unavailable here (iOS Safari requires 11.3+ and HTTPS). The loaded page can still send.';
    return;
  }
  navigator.serviceWorker.register('./sw.js')

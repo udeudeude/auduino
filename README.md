@@ -37,7 +37,10 @@ A software transmitter and independent regression test are implemented. Run `nod
 The transmitter includes an installable offline application shell. Host the **whole
 `web/` directory** together over HTTPS, open `index.html` once while online,
 and wait for the page to report **Offline ready**. Safari's **Add to Home Screen**
-provides a convenient launcher. Later, both packet creation and WAV playback
+provides a convenient launcher. **Open the new Home Screen app once while
+online and wait for its own Offline ready status before disconnecting.**
+On some iOS versions its storage is separate from the Safari tab; caching
+in Safari alone is not sufficient. Later, both packet creation and WAV playback
 work without network access. Loading `file://` directly cannot install
 a service worker.
 

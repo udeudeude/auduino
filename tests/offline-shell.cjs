@@ -64,6 +64,12 @@ function makeWorker(failInstall=false){
       assert(task,name+' must wait for completion');
       return task;
     },
+    versionReply(data){
+      const replies=[];
+      assert.equal(typeof listeners.message,'function','worker must answer release identity');
+      listeners.message({data,ports:[{postMessage(reply){replies.push(reply);}}]});
+      return replies;
+    },
     async get(relative,method='GET'){
       let response;
       const request={url:new URL(relative,base).href,method};
@@ -79,6 +85,13 @@ function makeWorker(failInstall=false){
   const worker=makeWorker();
   await worker.phase('install');
   assert(worker.skipped,'worker must activate only after complete caching');
+  const version=source.match(/CACHE_NAME='(auduino-shell-v\\d+)'/);
+  assert(version);
+  assert.deepEqual(worker.versionReply({type:'auduino-version-request'}),
+    [{cache:version[1]}],
+    'actual active worker must identify the exact release it serves');
+  assert.deepEqual(worker.versionReply({type:'some-other-message'}),[],
+    'unrelated messages cannot trigger offline release replies');
   assert.equal(Array.from(worker.stores.values())[0].size,4);
   worker.stores.set('auduino-shell-obsolete',new Map());
   worker.stores.set('unrelated-app',new Map());
@@ -123,7 +136,7 @@ function makeWorker(failInstall=false){
   assert.equal(await worker.get('../unrelated.html'),null);
   assert.equal(await worker.get('https://elsewhere.test/auduino/web/index.html'),null);
   assert.equal(await worker.get('./fsk.js','POST'),null);
-  console.log('PASS: offline installed app, zero-network loading, safe fetch scope');
+  console.log('PASS: offline installed app, live release identity, zero-network loading, safe fetch scope');
   const failed=makeWorker(true);
   await assert.rejects(failed.phase('install'),/installation fetch failed/);
   assert(!failed.skipped,'incomplete installation must not claim ready');

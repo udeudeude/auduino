@@ -30,33 +30,39 @@ async function scenario({cacheVersions=[],missing=[],rejectRegistration=false,pe
     },
     open(name){return Promise.resolve({match(url){assert.equal(typeof url,'string','Cache.match should receive a standard URL string');return Promise.resolve(installed.get(name)?.has(url)?{ok:true}:undefined);}});}
   };
-  // A populated vNEXT cache does not prove the ACTIVE worker is vNEXT:
-  // a previous worker can continue serving a stale app while vNEXT installs.
-  // MessageChannel mock deliberately keeps navigator.serviceWorker.controller
-  // absent, as on a first install before clients.claim().
-  function Channel(){
-    const first={onmessage:null,close(){}};
-    const second={postMessage(data){
-      Promise.resolve().then(()=>{if(first.onmessage)first.onmessage({data});});
-    },close(){}};
-    this.port1=first;this.port2=second;
-  }
-  const registration={active:{postMessage(request,ports){
+  // A complete cache is not proof of the live worker release. Simulate
+  // Safari's first install without navigator.serviceWorker.controller.
+  // Client postMessage avoids buggy transferred MessageChannel ports on iOS 11.
+  const messageHandlers=new Set();
+  const registration={active:{postMessage(request){
     assert.equal(request.type,'auduino-version-request');
-    if(activeVersion==='silent')return; // Older workers have no version responder.
+    assert.equal(typeof request.id,'string');
+    if(activeVersion==='silent')return;
     const current=activeVersion==='current'||
       (activateAfter>0&&polls>=activateAfter);
-    ports[0].postMessage({cache:current?version[1]:'auduino-shell-v21'});
+    const response={type:'auduino-version-response',
+      id:request.id,cache:current?version[1]:'auduino-shell-v21'};
+    Promise.resolve().then(()=>{
+      for(const handler of messageHandlers)handler({data:{
+        type:'auduino-version-response',id:'unrelated-request',cache:version[1]}});
+      for(const handler of messageHandlers)handler({data:response});
+    });
   }}};
   const navigator=serviceWorker?{serviceWorker:{
     register(){return rejectRegistration?Promise.reject(Error('failed to register')):Promise.resolve(registration);},
-    ready:pending?new Promise(()=>{}):Promise.resolve(registration)
+    ready:pending?new Promise(()=>{}):Promise.resolve(registration),
+    addEventListener(name,handler){
+      assert.equal(name,'message');messageHandlers.add(handler);
+    },
+    removeEventListener(name,handler){
+      assert.equal(name,'message');messageHandlers.delete(handler);
+    }
   }}:{};
   let timerId=0;
   const pendingTimers=new Map();
   const context={document:{getElementById(name){assert.equal(name,'offline');return label;}},
     navigator,location:{protocol:'https:',href:origin+'index.html'},window:{matchMedia(){return {matches:standalone};}},
-    caches,URL,Promise,MessageChannel:Channel,setTimeout(fn,ms){
+    caches,URL,Promise,setTimeout(fn,ms){
       if(ms===8000){watchdog=fn;return 1;}
       if(ms===500){Promise.resolve().then(fn);return 2;}
       assert.equal(ms,400,'active worker reply deadline');

@@ -24,7 +24,8 @@ function makeWorker(failInstall=false){
         if(failInstall)throw Error('installation fetch failed');
         for(const asset of assets){
           if(!online)throw Error('offline');
-          const url=new URL(asset,base).href;
+          if(typeof asset!=='string')assert.equal(asset.cache,'reload','install must bypass HTTP cache');
+          const url=typeof asset==='string'?new URL(asset,base).href:asset.url;
           stores.get(name).set(url,{url});
         }
       }};
@@ -46,7 +47,7 @@ function makeWorker(failInstall=false){
     skipWaiting:async()=>{skipped=true;},
     clients:{claim:async()=>{activated=true;}}
   };
-  vm.runInNewContext(source,{URL,Set,caches,self,fetch:async req=>{
+  vm.runInNewContext(source,{URL,Request,Set,caches,self,fetch:async req=>{
     requests++;
     if(!online)throw Error('network unavailable');
     return {url:req.url};

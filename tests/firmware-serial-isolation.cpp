@@ -89,8 +89,11 @@ int main() {
     "post-confirmation idle must not create unnecessary LED writes");
   // A half-wrap timer gate must behave across the actual 8-bit counter
   // rollover (250 -> 121 = 127 ticks, 250 -> 122 = 128 ticks).
+  // First establish a last serviced Timer0 count near rollover through the
+  // public loop, without depending on the firmware's internal state name.
+  TCNT0=250;
+  loop();
   const uint32_t beforeWrap=millis_reads;
-  lastServiceTick=250;
   TCNT0=121;
   loop();
   assert(millis_reads==beforeWrap &&

@@ -9,14 +9,13 @@ const hello=[72,69,76,76,79];
 const view=new DataView(F.calibrationWav(hello));
 const period=F.bits(hello,F.MOBILE_PREAMBLE_BITS).length*F.SAMPLES_PER_BIT;
 const stride=Math.round(F.calibrationStepSeconds(hello)*F.RATE);
-const retry=F.CALIBRATION_RETRY_GAP_SAMPLES;
 function decodeOrEmpty(pcm){
  try{return receive(pcm);}catch(error){return [];}
 }
 for(let level=0;level<F.CALIBRATION_LEVELS.length;level++){
  let survived=0;
  for(let attempt=0;attempt<F.CALIBRATION_ATTEMPTS;attempt++){
-  const start=level*stride+attempt*(period+retry);
+  const start=level*stride+F.calibrationAttemptOffsetSamples(hello,attempt);
   const pcm=new Int16Array(period);
   for(let i=0;i<period;i++)pcm[i]=view.getInt16(44+(start+i)*2,true);
   if(attempt<2){

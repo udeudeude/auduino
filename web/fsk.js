@@ -35,6 +35,10 @@ var CALIBRATION_GAP_SAMPLES=RATE*2; // Leave time to identify each voltage level
 // A 750ms silent spacing lets the Uno finish its 600ms three-flash proof.
 var CALIBRATION_ATTEMPTS=3;
 var CALIBRATION_RETRY_GAP_SAMPLES=Math.round(RATE*0.75);
+var CALIBRATION_SECOND_RETRY_GAP_SAMPLES=Math.round(RATE*0.91);
+// Unequal retry gaps avoid locking three identical diagnostic attempts to a
+// periodic dropout or comparator disturbance. Both leave >600 ms for the LED
+// receipt proof; ordinary command transmissions remain single-shot.
 function bits(bytes,preamble,postamble,terminator,wake,wakePattern){
   if(preamble===undefined)preamble=PREAMBLE_BITS;
   if(postamble===undefined)postamble=POSTAMBLE_BITS;
@@ -142,26 +146,35 @@ function webjackWav(bytes,amplitude){
 // Each attempt has an independent startup carrier so a transient lost edge or
 // playback dropout need not invalidate the entire level. Silence between
 // attempts is long enough for the Arduino's visible receipt proof to finish.
+function calibrationAttemptOffsetSamples(bytes,attempt){
+  if(!Number.isInteger(attempt)||attempt<0||attempt>=CALIBRATION_ATTEMPTS)
+    throw Error('Invalid calibration attempt');
+  var period=bits(bytes,MOBILE_PREAMBLE_BITS).length*SAMPLES_PER_BIT;
+  return attempt*period+
+    (attempt>=1?CALIBRATION_RETRY_GAP_SAMPLES:0)+
+    (attempt>=2?CALIBRATION_SECOND_RETRY_GAP_SAMPLES:0);
+}
 function calibrationStepSeconds(bytes){
   var period=bits(bytes,MOBILE_PREAMBLE_BITS).length*SAMPLES_PER_BIT;
   return (CALIBRATION_ATTEMPTS*period+
-    (CALIBRATION_ATTEMPTS-1)*CALIBRATION_RETRY_GAP_SAMPLES+
+    CALIBRATION_RETRY_GAP_SAMPLES+CALIBRATION_SECOND_RETRY_GAP_SAMPLES+
     CALIBRATION_GAP_SAMPLES)/RATE;
 }
 function calibrationWav(bytes){
   var waves=CALIBRATION_LEVELS.map(function(level){return samples(bytes,MOBILE_PREAMBLE_BITS,level);});
   var period=waves[0].length;
   var stride=CALIBRATION_ATTEMPTS*period+
-    (CALIBRATION_ATTEMPTS-1)*CALIBRATION_RETRY_GAP_SAMPLES+CALIBRATION_GAP_SAMPLES;
+    CALIBRATION_RETRY_GAP_SAMPLES+CALIBRATION_SECOND_RETRY_GAP_SAMPLES+
+    CALIBRATION_GAP_SAMPLES;
   var joined=new Int16Array(stride*waves.length);
   waves.forEach(function(wave,level){
     for(var attempt=0;attempt<CALIBRATION_ATTEMPTS;attempt++){
-      joined.set(wave,level*stride+attempt*(period+CALIBRATION_RETRY_GAP_SAMPLES));
+      joined.set(wave,level*stride+calibrationAttemptOffsetSamples(bytes,attempt));
     }
   });
   return wavFromSamples(joined);
 }
-var api={RATE:RATE,BAUD:BAUD,SAMPLES_PER_BIT:SAMPLES_PER_BIT,PREAMBLE_BITS:PREAMBLE_BITS,MOBILE_PREAMBLE_BITS:MOBILE_PREAMBLE_BITS,POSTAMBLE_BITS:POSTAMBLE_BITS,WEBJACK_POSTAMBLE_BITS:WEBJACK_POSTAMBLE_BITS,WEBJACK_TERMINATOR_BITS:WEBJACK_TERMINATOR_BITS,WEBJACK_WAKE_BITS:WEBJACK_WAKE_BITS,WEBJACK_WAKE_BURST_BITS:WEBJACK_WAKE_BURST_BITS,WEBJACK_FRAME_BYTES:WEBJACK_FRAME_BYTES,WEBJACK_INTERFRAME_WAKE_BITS:WEBJACK_INTERFRAME_WAKE_BITS,CALIBRATION_LEVELS:CALIBRATION_LEVELS,CALIBRATION_GAP_SAMPLES:CALIBRATION_GAP_SAMPLES,CALIBRATION_ATTEMPTS:CALIBRATION_ATTEMPTS,CALIBRATION_RETRY_GAP_SAMPLES:CALIBRATION_RETRY_GAP_SAMPLES,bits:bits,samples:samples,wav:wav,webjackSamples:webjackSamples,webjackWav:webjackWav,calibrationWav:calibrationWav,calibrationStepSeconds:calibrationStepSeconds};
+var api={RATE:RATE,BAUD:BAUD,SAMPLES_PER_BIT:SAMPLES_PER_BIT,PREAMBLE_BITS:PREAMBLE_BITS,MOBILE_PREAMBLE_BITS:MOBILE_PREAMBLE_BITS,POSTAMBLE_BITS:POSTAMBLE_BITS,WEBJACK_POSTAMBLE_BITS:WEBJACK_POSTAMBLE_BITS,WEBJACK_TERMINATOR_BITS:WEBJACK_TERMINATOR_BITS,WEBJACK_WAKE_BITS:WEBJACK_WAKE_BITS,WEBJACK_WAKE_BURST_BITS:WEBJACK_WAKE_BURST_BITS,WEBJACK_FRAME_BYTES:WEBJACK_FRAME_BYTES,WEBJACK_INTERFRAME_WAKE_BITS:WEBJACK_INTERFRAME_WAKE_BITS,CALIBRATION_LEVELS:CALIBRATION_LEVELS,CALIBRATION_GAP_SAMPLES:CALIBRATION_GAP_SAMPLES,CALIBRATION_ATTEMPTS:CALIBRATION_ATTEMPTS,CALIBRATION_RETRY_GAP_SAMPLES:CALIBRATION_RETRY_GAP_SAMPLES,CALIBRATION_SECOND_RETRY_GAP_SAMPLES:CALIBRATION_SECOND_RETRY_GAP_SAMPLES,calibrationAttemptOffsetSamples:calibrationAttemptOffsetSamples,bits:bits,samples:samples,wav:wav,webjackSamples:webjackSamples,webjackWav:webjackWav,calibrationWav:calibrationWav,calibrationStepSeconds:calibrationStepSeconds};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 else root.AuduinoFSK=api;
 })(typeof window!=='undefined'?window:this);

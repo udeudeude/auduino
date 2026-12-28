@@ -5,7 +5,7 @@
 <label for="message">Message (ASCII)</label><p><input id="message" type="text" maxlength="60" value="HELLO"></p>
 <p><label for="receiver">Receiver</label> <select id="receiver"><option value="arduino">Arduino SoftModem</option><option value="webjack">WebJack browser</option></select></p>
 <button id="send">Play packet</button><button id="check">Arduino signal check</button><button id="stop">Stop</button><button id="download">Save WAV</button>
-<p><small>Arduino uses a 250 ms startup guard against lost mobile audio. WebJack uses a 350 ms alternating short-tone wake-up sequence followed by its original 40 ms HIGH carrier; its browser decoder rejects excessively long HIGH carriers. WebJack adds a one-bit LOW flush after the mark trailer so its decoder can deliver the final byte. Messages longer than 32 bytes include additional short reacquisition carriers to protect the original WebJack decoder from losing alignment. For an Arduino, signal check sends three separate HELLO packets per level at 22%, 45%, then 68%; 750 ms between attempts allows the LED proof to finish. Ordinary Play never repeats commands. Watch for three Arduino LED flashes; start with low headphone volume.</small></p>
+<p><small>Arduino uses a 250 ms startup guard against lost mobile audio. WebJack uses a 350 ms alternating short-tone wake-up sequence followed by its original 40 ms HIGH carrier; its browser decoder rejects excessively long HIGH carriers. WebJack adds a one-bit LOW flush after the mark trailer so its decoder can deliver the final byte. Messages longer than 32 bytes include additional short reacquisition carriers to protect the original WebJack decoder from losing alignment. For an Arduino, signal check sends three separate HELLO packets per level at 22%, 45%, then 68%; 750 ms then 910 ms between attempts avoid repeating the same disturbance and allow the LED proof to finish. Ordinary Play never repeats commands. Watch for three Arduino LED flashes; start with low headphone volume.</small></p>
 <p><label for="volume">Signal amplitude</label> <output id="level" for="volume" aria-live="off">45%</output> <input id="volume" type="range" min="0.03" max="0.7" step="0.01" value="0.45"> <small>Digital signal level, not device headphone volume. Changing this stops playback and discards the previous waveform, including its native audio replay control.</small></p>
 <p>Status: <output id="status" aria-live="polite">Ready</output></p>
 <audio id="player" controls preload="none"><source type="audio/wav"></audio>
@@ -178,7 +178,7 @@ window.addEventListener('pagehide',function(){
  }
  // ready can describe an older surviving worker while the current installation
  // has failed or is still pending. Confirm ALL assets in this release's cache.
- var expectedCache='auduino-shell-v21';
+ var expectedCache='auduino-shell-v22';
  var requiredAssets=['./','./index.html','./fsk.js','./manifest.webmanifest'];
  var verified=false;
  var watchdog=setTimeout(function(){

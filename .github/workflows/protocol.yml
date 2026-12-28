@@ -25,6 +25,7 @@ jobs:
       - run: node tests/native-replay-safety.cjs
       - run: node tests/comparator-calibration.cjs
       - run: node tests/calibration-dropout-recovery.cjs
+      - run: node tests/calibration-periodic-loss.cjs
       - run: node tests/softmodem-comparator.cjs
       - run: node tests/webjack-interop.cjs
       - name: Test original WebJack decoder (pinned upstream)

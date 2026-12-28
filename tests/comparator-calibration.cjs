@@ -10,13 +10,14 @@ const stages=F.CALIBRATION_LEVELS,attempts=F.CALIBRATION_ATTEMPTS;
 assert.deepEqual(Array.from(stages),[0.22,0.45,0.68]);
 assert.equal(attempts,3,'three attempts per level prevent one dropout masking a healthy level');
 assert.equal(F.CALIBRATION_RETRY_GAP_SAMPLES,F.RATE*0.75);
+assert.equal(F.CALIBRATION_SECOND_RETRY_GAP_SAMPLES,Math.round(F.RATE*0.91));
 assert(F.CALIBRATION_RETRY_GAP_SAMPLES>=F.RATE*.6,
  'space transmissions so complete three-flash confirmations remain visible');
 const data=new DataView(F.calibrationWav(message));
 assert.equal(data.getUint32(24,true),44100);
 assert.equal(data.getUint16(34,true),16);
 const period=F.bits(message,F.MOBILE_PREAMBLE_BITS).length*F.SAMPLES_PER_BIT;
-const stride=period*attempts+F.CALIBRATION_RETRY_GAP_SAMPLES*(attempts-1)+F.CALIBRATION_GAP_SAMPLES;
+const stride=period*attempts+F.CALIBRATION_RETRY_GAP_SAMPLES+F.CALIBRATION_SECOND_RETRY_GAP_SAMPLES+F.CALIBRATION_GAP_SAMPLES;
 assert.equal(F.calibrationStepSeconds(message),stride/F.RATE);
 assert.equal(data.getUint32(40,true),stride*stages.length*2);
 function assertSilent(from,to,description){
@@ -25,7 +26,7 @@ function assertSilent(from,to,description){
 for(let stage=0;stage<stages.length;stage++){
  const stageStart=stage*stride;
  for(let attempt=0;attempt<attempts;attempt++){
-  const start=stageStart+attempt*(period+F.CALIBRATION_RETRY_GAP_SAMPLES);
+  const start=stageStart+F.calibrationAttemptOffsetSamples(message,attempt);
   const pcm=new Int16Array(period);
   let peak=0,energy=0;
   for(let i=0;i<period;i++){
@@ -42,10 +43,11 @@ for(let stage=0;stage<stages.length;stage++){
   assert.deepEqual(receive(channel(pcm,{lead:29,scale:1.002,gain:.3,noise:55})),message,
    'independently decoded SoftModem HELLO '+stage+'/'+attempt);
   if(attempt<attempts-1)
-   assertSilent(start+period,start+period+F.CALIBRATION_RETRY_GAP_SAMPLES,
+   assertSilent(start+period,start+period+
+    (attempt===0?F.CALIBRATION_RETRY_GAP_SAMPLES:F.CALIBRATION_SECOND_RETRY_GAP_SAMPLES),
     'silent interattempt observation gap');
  }
- const afterLast=stageStart+attempts*period+(attempts-1)*F.CALIBRATION_RETRY_GAP_SAMPLES;
+ const afterLast=stageStart+F.calibrationAttemptOffsetSamples(message,attempts-1)+period;
  assertSilent(afterLast,stageStart+stride,'silent interlevel observation gap');
  console.log('PASS: '+Math.round(100*stages[stage])+'% independently decoded '+attempts+' receipts');
 }

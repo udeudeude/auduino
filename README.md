@@ -46,6 +46,19 @@ a service worker.
 
 **Offline readiness is now verified against Cache Storage, not merely a registered worker.** An old active service worker can satisfy `serviceWorker.ready` while a new installation has failed; the page checks that every asset in the current versioned cache is present before reporting **Offline ready**, retrying briefly while a newer worker finishes installing. If installation stalls, it reports **Offline setup pending** rather than indefinitely saying **checking**. `node tests/offline-readiness.cjs` reproduces stale, incomplete, failed, and hanging installations without hardware.
 
+**Active-worker release verification (shell v23):** A complete new Cache Storage
+entry can exist while an older service worker is still active and serving
+obsolete files. The previous readiness check could falsely say **Offline ready**
+in that interval. The page now queries the actual
+`ServiceWorkerRegistration.active` worker over a `MessageChannel` and requires
+its reported release to equal the fully cached release. It retries during
+activation and reports **Offline not ready** if the old worker never responds
+or a matching worker never activates. First-time installs do not require
+`navigator.serviceWorker.controller`, which can legitimately be null until
+the new worker claims the page. The tests cover stale, silent and transitioning
+workers as well as a complete cache. This verifies which software will serve
+the next offline navigation; it does not verify headphone output.
+
 The device/browser can eventually evict stored website data; offline readiness
 is not a promise of permanent retention. A full app-shell update requires a
 new `CACHE_NAME` in `web/sw.js`. Test simulated offline operation using

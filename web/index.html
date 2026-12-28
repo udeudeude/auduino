@@ -178,13 +178,46 @@ window.addEventListener('pagehide',function(){
  }
  // ready can describe an older surviving worker while the current installation
  // has failed or is still pending. Confirm ALL assets in this release's cache.
- var expectedCache='auduino-shell-v22';
+ var expectedCache='auduino-shell-v23';
  var requiredAssets=['./','./index.html','./fsk.js','./manifest.webmanifest'];
  var verified=false;
  var watchdog=setTimeout(function(){
    if(!verified)label.textContent='Offline setup pending. Stay online and reload before disconnecting.';
  },8000);
- function verifyCurrentShell(){
+
+ // A new cache can exist while an OLDER service worker is still active.
+ // That older worker, not the cache's name, decides what loads offline.
+ // Ask the actual active worker for its runtime identity. This also works
+ // on first installation, when navigator.serviceWorker.controller is null.
+ function verifyActiveRelease(registration){
+   return new Promise(function(resolve,reject){
+     var worker=registration&&registration.active;
+     if(!worker||typeof MessageChannel==='undefined'){
+       reject(Error('No identifiable active offline worker'));return;
+     }
+     var channel=new MessageChannel();
+     var finished=false;
+     var timer=setTimeout(function(){
+       if(finished)return;
+       finished=true;channel.port1.close();
+       reject(Error('Active worker did not identify its release'));
+     },400);
+     channel.port1.onmessage=function(event){
+       if(finished)return;
+       finished=true;clearTimeout(timer);channel.port1.close();
+       if(event.data&&event.data.cache===expectedCache)resolve();
+       else reject(Error('Active service worker belongs to another release'));
+     };
+     try{
+       worker.postMessage({type:'auduino-version-request'},[channel.port2]);
+     }catch(error){
+       if(!finished){
+         finished=true;clearTimeout(timer);channel.port1.close();reject(error);
+       }
+     }
+   });
+ }
+ function verifyCurrentShell(registration){
    if(typeof caches==='undefined'||typeof caches.keys!=='function')
      return Promise.reject(Error('Cache Storage is unavailable'));
    return caches.keys().then(function(names){
@@ -196,20 +229,20 @@ window.addEventListener('pagehide',function(){
          if(!response)throw Error('Missing offline asset: '+asset);
        });
      }));
-   });
+   }).then(function(){return verifyActiveRelease(registration);});
  }
  // A surviving older worker can resolve ready before the replacement shell
  // finishes installing. Retry briefly rather than producing a false failure.
- function waitForCurrentShell(attempt){
-   return verifyCurrentShell().catch(function(error){
+ function waitForCurrentShell(registration,attempt){
+   return verifyCurrentShell(registration).catch(function(error){
      if(attempt>=19)throw error;
      return new Promise(function(resolve){setTimeout(resolve,500);})
-       .then(function(){return waitForCurrentShell(attempt+1);});
+       .then(function(){return waitForCurrentShell(registration,attempt+1);});
    });
  }
  navigator.serviceWorker.register('./sw.js')
    .then(function(){return navigator.serviceWorker.ready;})
-   .then(function(){return waitForCurrentShell(0);})
+   .then(function(registration){return waitForCurrentShell(registration,0);})
    .then(function(){
      verified=true;clearTimeout(watchdog);
      var standalone=Boolean(navigator.standalone)||

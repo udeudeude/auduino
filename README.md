@@ -205,3 +205,12 @@ mobile Safari's required user activation. Stop, changing receiver, and media
 completion unload either path and revoke its object URL. Test with
 `node tests/typed-wav-recovery.cjs`; this software simulation does not show
 that an actual iPad played the recording. See [WebKit bug 198015, comment 3](https://bugs.webkit.org/show_bug.cgi?id=198015#c3).
+
+## Reproducible upstream modem dependency
+
+The firmware now fails compilation if an installed SoftModem header has an
+incompatible baud rate, tone frequencies, buffer size, moving-average filter,
+or debug LED setting. GitHub Actions installs **arms22 SoftModem 1.0.0** and
+**Arduino AVR core 1.8.8** explicitly, rather than whichever version happens
+to be latest. Six negative-compile regressions use the **actual sketch** and
+reject mismatched configurations. See [the hardware compatibility contract](docs/circuit.md#compile-time-softmodem-compatibility-contract).

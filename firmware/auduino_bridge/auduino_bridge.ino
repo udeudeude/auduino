@@ -13,6 +13,22 @@
 #include <SoftModem.h>
 #include "ReceiptProof.h"
 
+// Fail closed if a similarly named or modified modem library is installed.
+// The original arms22 receive timing and pin contract are part of the wire
+// protocol: a successful sketch build alone does not establish interoperability.
+#if !defined(SOFT_MODEM_BAUD_RATE) || !defined(SOFT_MODEM_LOW_FREQ) || \
+    !defined(SOFT_MODEM_HIGH_FREQ) || !defined(SOFT_MODEM_RX_BUF_SIZE) || \
+    !defined(SOFT_MODEM_DEBUG_ENABLE) || !defined(SOFT_MODEM_MOVING_AVERAGE_ENABLE)
+#error "Auduino requires the original arms22 SoftModem 1.0.0 configuration macros"
+#endif
+#if SOFT_MODEM_BAUD_RATE != 1225 || SOFT_MODEM_LOW_FREQ != 4900 || \
+    SOFT_MODEM_HIGH_FREQ != 7350 || SOFT_MODEM_RX_BUF_SIZE != 32
+#error "Auduino requires original 1225-baud 4900/7350-Hz SoftModem and 32-byte ring"
+#endif
+#if SOFT_MODEM_DEBUG_ENABLE != 0 || SOFT_MODEM_MOVING_AVERAGE_ENABLE != 0
+#error "Auduino requires original SoftModem receive filters and debug LED disabled"
+#endif
+
 SoftModem modem;
 ReceiptProof proof;
 // The stock ATmega328P digitalWrite() briefly masks interrupts, even when

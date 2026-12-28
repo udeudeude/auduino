@@ -119,3 +119,27 @@ browser media support before diagnosing the comparator or cable.
 A **new Cache Storage name is not sufficient to guarantee new file contents**. A still-fresh browser HTTP cache can supply a previous `fsk.js` or HTML response to a service worker's `cache.addAll()`, leaving an apparently current offline release with obsolete transmitter bytes. Starting with shell **v20**, the install phase uses `Request(..., {cache: 'reload'})` for all four shell assets, fetching from the network rather than the browser HTTP cache before saving them to the named offline cache. Installation must finish successfully before `skipWaiting()`; an unsuccessful update must not erase the preceding working release. The exact regression is `node tests/offline-cache-refresh.cjs`, which simulates an obsolete but fresh HTTP cache.
 
 This fix affects offline **installation/upgrades**, not the actual 1225-baud signal, original WebJack framing, or analogue circuit. Offline reopens still require a compatible browser (Safari on iOS 11.3 or newer) and retained storage. A current cache containing four files does not prove a particular iPad has played any sound.
+
+## Compile-time SoftModem compatibility contract
+
+Auduino assumes the **original arms22 SoftModem 1.0.0** receive path, not merely
+any installed Arduino library named SoftModem. The library supplies a
+1225-bit/s FSK demodulator at **4900/7350 Hz**, a **32-byte** receive ring,
+falling-edge analogue comparator reception, and Timer2 timing. The upstream
+version's wiring is **D6/AIN0, D7/AIN1, D3/TX**, and the board under test is an
+Arduino Uno using **arduino:avr 1.8.8**. The diagnostic LED must not inherit
+upstream SoftModem's optional debug LED toggling or moving-average filter.
+
+Previously, continuous integration installed whatever version Library Manager
+reported as newest; an upstream change could therefore compile successfully
+while invalidating the project's independent, original-protocol simulations.
+The build now pins SoftModem@1.0.0 and arduino:avr@1.8.8. The **production
+sketch** also refuses to compile if the header advertises different baud,
+tones, receive-ring size, debug LED or moving-average settings. Run
+sh tests/softmodem-contract.sh to verify it actively rejects all six
+incompatible configurations. A differently wired implementation with forged
+macros is not detectable through header guards; version pinning and inspection
+of the original upstream source protect against that separate risk.
+
+This is source/configuration compatibility protection, **not** a claim of
+measured comparator timing, headset output voltage, or successful reception.

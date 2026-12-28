@@ -1,0 +1,8 @@
+CACHE MANIFEST
+# auduino-legacy-v24: bump with shell on every release
+CACHE:
+./legacy.html
+./fsk.js
+
+NETWORK:
+*

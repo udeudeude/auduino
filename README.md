@@ -218,3 +218,7 @@ or debug LED setting. GitHub Actions installs **arms22 SoftModem 1.0.0** and
 **Arduino AVR core 1.8.8** explicitly, rather than whichever version happens
 to be latest. Six negative-compile regressions use the **actual sketch** and
 reject mismatched configurations. See [the hardware compatibility contract](docs/circuit.md#compile-time-softmodem-compatibility-contract).
+
+### Older Safari offline restart
+
+Safari on iOS 9 through 11.2 has no service workers, so the main app cannot guarantee an offline restart. Visit [`web/legacy.html`](web/legacy.html) **while online**, allow its historical Safari Application Cache to finish installing, then reopen that same URL offline. Its `legacy.appcache` lists both the page and original `fsk.js` encoder, uses an explicit version marker, and never changes SoftModem/WebJack audio. Current browsers should continue using `web/index.html` and its versioned service worker. A real older iPad and the deployed site's `text/cache-manifest` response still require verification; storage retention and physical audio playback are not guaranteed. GameCast/podcast remain deferred.

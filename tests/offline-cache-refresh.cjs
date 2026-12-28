@@ -7,7 +7,7 @@ const vm=require('node:vm');
 const path=require('node:path');
 const source=fs.readFileSync(path.join(__dirname,'../web/sw.js'),'utf8');
 const base='https://example.test/auduino/web/';
-const assets=['./','./index.html','./fsk.js','./manifest.webmanifest'];
+const assets=['./','./index.html','./fsk.js','./manifest.webmanifest','./legacy.html','./legacy.appcache'];
 const online=new Map(assets.map(p=>[new URL(p,base).href,'CURRENT:'+p]));
 const httpCache=new Map(assets.map(p=>[new URL(p,base).href,'OBSOLETE:'+p]));
 const stores=new Map(),handlers={},requests=[];
@@ -44,7 +44,7 @@ vm.runInNewContext(source,{URL,Request:WorkerRequest,Set,caches,self,fetch:async
  let installed;
  handlers.install({waitUntil(p){installed=p;}});
  await installed;
- assert.equal(requests.length,4,'must install all shell assets');
+ assert.equal(requests.length,6,'must install all shell assets');
  const current=Array.from(stores.entries()).find(([name])=>/^auduino-shell-v[0-9]+$/.test(name));
  assert(current,'release cache must exist');
  for(const asset of assets){

@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en" manifest="./legacy.appcache"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#111111"><meta name="apple-mobile-web-app-capable" content="yes"><title>Auduino | Legacy offline audio</title>
+<style>body{background:#111;color:#f2f2f2;font:16px system-ui,sans-serif;max-width:600px;margin:0 auto;padding:24px}button,input,select{font:inherit}button{padding:14px 18px;border:1px solid #aaa;border-radius:8px;background:#252525;color:white;margin:5px 4px 5px 0}button:focus-visible{outline:3px solid #7ef}p{line-height:1.5;color:#ccc}small{color:#aaa}output{font-variant-numeric:tabular-nums}input[type=text]{padding:12px;background:#222;color:white;border:1px solid #777;width:min(90%,360px)}a{color:#9de}select{background:#222;color:white;border:1px solid #777;border-radius:6px;padding:10px;max-width:100%}</style></head><body>
+<h1>Auduino</h1><p><small>Legacy Safari offline edition (iOS 9-11.2): visit this URL online, wait for the offline-ready message, and return to this same URL offline. Actual playback on a physical older iPad remains unverified.</small></p><p>Send SoftModem audio data through a headphone cable to an Arduino or WebJack receiver. No network is used by the transmitter.</p>
+<label for="message">Message (ASCII)</label><p><input id="message" type="text" maxlength="60" value="HELLO"></p>
+<p><label for="receiver">Receiver</label> <select id="receiver"><option value="arduino">Arduino SoftModem</option><option value="webjack">WebJack browser</option></select></p>
+<button id="send">Play packet</button><button id="check">Arduino signal check</button><button id="stop">Stop</button><button id="download">Save WAV</button>
+<p><small>Arduino uses a 250 ms startup guard against lost mobile audio. WebJack uses a 350 ms alternating short-tone wake-up sequence followed by its original 40 ms HIGH carrier; its browser decoder rejects excessively long HIGH carriers. WebJack adds a one-bit LOW flush after the mark trailer so its decoder can deliver the final byte. Messages longer than 32 bytes include additional short reacquisition carriers to protect the original WebJack decoder from losing alignment. For an Arduino, signal check sends three separate HELLO packets per level at 22%, 45%, then 68%; 750 ms then 910 ms between attempts avoid repeating the same disturbance and allow the LED proof to finish. Ordinary Play never repeats commands. Watch for three Arduino LED flashes; start with low headphone volume.</small></p>
+<p><label for="volume">Signal amplitude</label> <output id="level" for="volume" aria-live="off">45%</output> <input id="volume" type="range" min="0.03" max="0.7" step="0.01" value="0.45"> <small>Digital signal level, not device headphone volume. Changing this stops playback and discards the previous waveform, including its native audio replay control.</small></p>
+<p>Status: <output id="status" aria-live="polite">Ready</output></p>
+<audio id="player" controls preload="none"><source type="audio/wav"></audio>
+<p><small id="offline" aria-live="polite">Legacy offline cache: checking</small></p>
+
+<p><small>1225 bits/s · 4900/7350 Hz · 8 data bits, no parity, 1 stop bit · 250 ms Arduino carrier or 350 ms alternating wake-up plus original 40 ms WebJack HIGH carrier · 7-bit Arduino mark trailer or 1-bit WebJack mark + 1-bit LOW terminator. The Arduino startup guard is not compatible with WebJack's browser receiver, which limits acquisition carrier length. Select WebJack to preserve its original carrier. Actual playback on an older iPad remains unverified. Use the documented SoftModem input circuit. Start with low device headphone volume. Actual reception remains to be tested on hardware.</small></p>
+<p><a href="https://github.com/udeudeude/auduino/blob/main/docs/circuit.md">Circuit and instructions</a></p>
+<script src="fsk.js"></script><script>
+(function(){
+var player=document.getElementById('player'),status=document.getElementById('status');
+var proofBytes=[72,69,76,76,79]; // The unmodified Uno firmware confirms HELLO.
+var playbackUrl=null,revision=0,mode='packet',active=false;
+var downloadUrls=new Set();
+// WebKit media may fail to recognize WAV on an object URL without a type hint.
+// Only after a failed decode/unsupported-format event, retry on the NEXT user
+// gesture through <source type="audio/wav">, never by silent autoplay.
+var typedSource=typeof player.querySelector==='function'?
+  player.querySelector('source[type="audio/wav"]'):null;
+var preferTypedSource=false;
+var volume=document.getElementById('volume'),level=document.getElementById('level');
+// Pausing is NOT enough: <audio controls> can replay an old incompatible or
+// higher-amplitude WAV after settings change, Stop, or packet completion.
+// Explicitly unload the source and revoke its URL before allowing a new Play.
+// load() is necessary; removing src alone does not unload HTMLMediaElement.
+function clearPlayback(){
+ ++revision;active=false;mode='packet';
+ player.pause();
+ player.removeAttribute('src');
+ if(typedSource)typedSource.removeAttribute('src');
+ player.load(); // Resets position, aborts outstanding play(), clears native replay.
+ if(playbackUrl){URL.revokeObjectURL(playbackUrl);playbackUrl=null;}
+}
+function onAmplitudeChange(){
+ var value=Number(volume.value);
+ level.textContent=Number.isFinite(value)?Math.round(value*100)+'%':'Invalid amplitude';
+ if(playbackUrl){
+  clearPlayback();
+  status.textContent='Amplitude changed. Playback stopped. Press Play packet to send '+level.textContent+'.';
+ }
+}
+volume.oninput=onAmplitudeChange;
+volume.onchange=onAmplitudeChange;
+document.getElementById('message').oninput=function(){
+ if(!playbackUrl)return;
+ clearPlayback();
+ status.textContent='Message changed. Playback stopped. Press Play packet to send the new message.';
+};
+onAmplitudeChange();
+function packet(){
+ var message=document.getElementById('message').value;
+ var bytes=[];
+ for(var i=0;i<message.length;i++){var c=message.charCodeAt(i);if(c>127)throw Error('Use ASCII characters');bytes.push(c);}
+ if(!bytes.length)throw Error('Enter a message');
+ var amplitude=Number(document.getElementById('volume').value);
+ var receiver=document.getElementById('receiver').value;
+ if(receiver!=='arduino'&&receiver!=='webjack')throw Error('Unknown receiver');
+ var webjack=receiver==='webjack';
+ var audio=webjack?AuduinoFSK.webjackWav(bytes,amplitude):
+   AuduinoFSK.wav(bytes,AuduinoFSK.MOBILE_PREAMBLE_BITS,amplitude);
+ return {bytes:bytes,blob:new Blob([audio],{type:'audio/wav'})};
+}
+// Safari on iOS 10 cannot parse modern function syntax, and old media play()
+// may return void rather than a Promise. Promise.resolve handles both safely.
+function playBlob(blob,calibration){
+ clearPlayback();
+ var current=++revision;
+ function failed(error){
+  if(current!==revision)return; // Ignore failure from an aborted source.
+  clearPlayback(); // A rejected play must not leave a replayable stale WAV.
+  status.textContent='Playback failed: '+(error&&error.message?error.message:String(error));
+ }
+ try{
+  playbackUrl=URL.createObjectURL(blob);
+  mode=calibration?'calibration':'packet';
+  active=true;
+  if(preferTypedSource&&typedSource){
+   typedSource.src=playbackUrl;
+   player.load(); // Re-evaluate MIME-hinted <source> before play().
+  }else player.src=playbackUrl;
+  status.textContent=calibration?'Signal check 1/3: 22%. Watch for three LED flashes.':'Packet ready';
+  return Promise.resolve(player.play()).then(function(){
+   if(current===revision&&!calibration)status.textContent='Playing encoded packet';
+  },failed);
+ }catch(error){
+  failed(error);
+  return Promise.resolve();
+ }
+}
+document.getElementById('send').onclick=function(){
+ try{
+  var data=packet(); // Validate before replacing an existing transmission.
+  return playBlob(data.blob,false);
+ }catch(e){status.textContent=e.message;return Promise.resolve();}
+};
+document.getElementById('receiver').onchange=function(){
+ // A mode change must also remove the old WAV from native replay controls.
+ clearPlayback();
+ var webjack=document.getElementById('receiver').value==='webjack';
+ document.getElementById('check').disabled=webjack;
+ status.textContent=webjack?'WebJack mode: alternating wake-up, 40 ms carrier and final-byte flush.':'Arduino mode: 250 ms startup carrier.';
+};
+document.getElementById('check').onclick=function(){
+ if(document.getElementById('receiver').value!=='arduino'){
+  status.textContent='Signal check needs an Arduino receiver.';
+  return Promise.resolve();
+ }
+ // Constant HELLO: unlike the free-text send button, this always matches the
+ // Arduino's exact-message receipt proof, even if the message field changes.
+ var blob=new Blob([AuduinoFSK.calibrationWav(proofBytes)],{type:'audio/wav'});
+ return playBlob(blob,true);
+};
+player.ontimeupdate=function(){
+ if(mode!=='calibration')return;
+ var elapsed=Math.max(0,Number(player.currentTime)||0);
+ var step=AuduinoFSK.calibrationStepSeconds(proofBytes);
+ var i=Math.min(AuduinoFSK.CALIBRATION_LEVELS.length-1,Math.floor(elapsed/step));
+ var level=Math.round(AuduinoFSK.CALIBRATION_LEVELS[i]*100);
+ status.textContent='Signal check '+(i+1)+'/3: '+level+'%. Watch for three LED flashes.';
+};
+document.getElementById('download').onclick=function(){
+ try{
+  // Saving audio must not replace the source of an active transmission.
+  var data=packet(),link=document.createElement('a');
+  var href=URL.createObjectURL(data.blob);
+  downloadUrls.add(href);
+  link.href=href;link.download='auduino-packet.wav';link.click();
+  setTimeout(function(){URL.revokeObjectURL(href);downloadUrls.delete(href);},30000);
+ }catch(e){status.textContent=e.message;}
+};
+document.getElementById('stop').onclick=function(){
+ clearPlayback();status.textContent='Stopped';
+};
+// On older Safari, play() may return void even though the media decoder
+// fails later. A successful call to play() is NOT evidence that WAV audio
+// actually played. Report asynchronous HTMLMediaElement errors and unload
+// the failed source, otherwise users may misdiagnose a functioning cable.
+player.onerror=function(){
+ if(!active||!player.error)return;
+ // An event queued for a previously unloaded source must not interrupt a
+ // replacement transmission; currentSrc can be empty before media loads.
+ if(player.currentSrc&&playbackUrl&&player.currentSrc!==playbackUrl)return;
+ var code=Number(player.error.code)||0;
+ if((code===3||code===4)&&typedSource)preferTypedSource=true;
+ var reason=code===1?'audio playback was aborted':
+   code===2?'audio media could not load':
+   code===3?'audio decoding failed':
+   code===4?'WAV audio is unsupported by this browser':'unknown audio error';
+ clearPlayback();
+ status.textContent='Playback failed: '+reason+' (media error '+code+').'+
+   (preferTypedSource?' Press Play packet or Arduino signal check to retry with a typed WAV source.':'');
+};
+player.onended=function(){
+ // A queued ended event from an earlier source must not stop a new packet.
+ if(!active||player.ended===false)return;
+ var finishedMode=mode;
+ clearPlayback();
+ status.textContent=finishedMode==='calibration'?'Signal check complete':'Packet complete';
+};
+window.addEventListener('pagehide',function(){
+ clearPlayback();
+ downloadUrls.forEach(function(href){URL.revokeObjectURL(href);});
+ downloadUrls.clear();
+});
+})();
+</script><script>
+(function(){
+ var label=document.getElementById('offline');
+ var cache=window.applicationCache;
+ if(!cache){
+  label.textContent='Legacy offline cache unavailable in this browser. Use the current app on newer Safari.';
+  return;
+ }
+ function status(eventType){
+  if(eventType==='error'){
+   label.textContent=cache.status===cache.IDLE?
+     'Legacy offline copy present, but update failed. It may be an older version.':
+     'Legacy offline not ready. Reconnect and reload.';
+   return;
+  }
+  if(cache.status===cache.UPDATEREADY){
+   label.textContent='Legacy offline copy ready. An update was downloaded; reload when playback is stopped.';
+  }else if(cache.status===cache.IDLE){
+   label.textContent='Legacy offline ready while Safari retains application storage. Reopen this exact address.';
+  }else if(cache.status===cache.UNCACHED||cache.status===cache.OBSOLETE){
+   label.textContent='Legacy offline not installed. Stay online and reload if installation fails.';
+  }else{
+   label.textContent='Legacy offline installation pending. Stay online until ready.';
+  }
+ }
+ ['cached','noupdate','updateready','checking','downloading','obsolete','error'].forEach(function(name){
+  cache.addEventListener(name,function(){status(name);});
+ });
+ status();
+})();
+</script></body></html>

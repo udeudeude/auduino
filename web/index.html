@@ -10,6 +10,7 @@
 <p>Status: <output id="status" aria-live="polite">Ready</output></p>
 <audio id="player" controls preload="none"><source type="audio/wav"></audio>
 <p><small id="offline" aria-live="polite">Offline availability: checking</small></p>
+<p><small>Safari on iOS 9 through 11.2 lacks service workers. Open the <a href="./legacy.html">legacy offline edition</a> once while online, then return to that same address offline. Its older Application Cache is separate from this app.</small></p>
 <p><small>1225 bits/s · 4900/7350 Hz · 8 data bits, no parity, 1 stop bit · 250 ms Arduino carrier or 350 ms alternating wake-up plus original 40 ms WebJack HIGH carrier · 7-bit Arduino mark trailer or 1-bit WebJack mark + 1-bit LOW terminator. The Arduino startup guard is not compatible with WebJack's browser receiver, which limits acquisition carrier length. Select WebJack to preserve its original carrier. Actual playback on an older iPad remains unverified. Use the documented SoftModem input circuit. Start with low device headphone volume. Actual reception remains to be tested on hardware.</small></p>
 <p><a href="https://github.com/udeudeude/auduino/blob/main/docs/circuit.md">Circuit and instructions</a></p>
 <script src="fsk.js"></script><script>
@@ -178,8 +179,8 @@ window.addEventListener('pagehide',function(){
  }
  // ready can describe an older surviving worker while the current installation
  // has failed or is still pending. Confirm ALL assets in this release's cache.
- var expectedCache='auduino-shell-v23';
- var requiredAssets=['./','./index.html','./fsk.js','./manifest.webmanifest'];
+ var expectedCache='auduino-shell-v24';
+ var requiredAssets=['./','./index.html','./fsk.js','./manifest.webmanifest','./legacy.html','./legacy.appcache'];
  var verified=false;
  var watchdog=setTimeout(function(){
    if(!verified)label.textContent='Offline setup pending. Stay online and reload before disconnecting.';

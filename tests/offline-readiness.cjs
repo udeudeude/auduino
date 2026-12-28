@@ -15,7 +15,7 @@ const version=worker.match(/CACHE_NAME='(auduino-shell-v\d+)'/);
 assert(version,'service worker version is explicit');
 assert(controller.includes(version[1]),'UI must check the current service worker cache version');
 const origin='https://example.test/auduino/web/';
-const assets=['./','./index.html','./fsk.js','./manifest.webmanifest'];
+const assets=['./','./index.html','./fsk.js','./manifest.webmanifest','./legacy.html','./legacy.appcache'];
 
 async function scenario({cacheVersions=[],missing=[],rejectRegistration=false,pending=false,standalone=false,serviceWorker=true,appearsAfter=0,activeVersion='current',activateAfter=0}={}){
   const label={textContent:'Offline availability: checking'};

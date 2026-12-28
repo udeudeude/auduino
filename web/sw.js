@@ -1,7 +1,7 @@
 /* Auduino offline application shell. Bump version on every release. */
 'use strict';
-const CACHE_NAME='auduino-shell-v23';
-const SHELL=['./','./index.html','./fsk.js','./manifest.webmanifest'];
+const CACHE_NAME='auduino-shell-v24';
+const SHELL=['./','./index.html','./fsk.js','./manifest.webmanifest','./legacy.html','./legacy.appcache'];
 const scope=new URL(self.registration.scope);
 const shellPaths=new Set(SHELL.map(path=>new URL(path,scope).pathname));
 self.addEventListener('install',event=>{

@@ -95,7 +95,7 @@ function makeWorker(failInstall=false){
     'actual active worker must identify the exact release it serves');
   assert.deepEqual(worker.versionReply({type:'some-other-message'}),[],
     'unrelated messages cannot trigger offline release replies');
-  assert.equal(Array.from(worker.stores.values())[0].size,4);
+  assert.equal(Array.from(worker.stores.values())[0].size,6);
   worker.stores.set('auduino-shell-obsolete',new Map());
   worker.stores.set('unrelated-app',new Map());
   await worker.phase('activate');
@@ -103,7 +103,7 @@ function makeWorker(failInstall=false){
   assert(!worker.stores.has('auduino-shell-obsolete'));
   assert(worker.stores.has('unrelated-app'));
   worker.setOffline();
-  for(const url of ['./','./index.html','./fsk.js','./manifest.webmanifest','./index.html?x=1']){
+  for(const url of ['./','./index.html','./fsk.js','./manifest.webmanifest','./legacy.html','./legacy.appcache','./index.html?x=1']){
     const result=await worker.get(url);
     assert(result,'must intercept '+url);
     assert((await result).url.startsWith(base),'offline result '+url);

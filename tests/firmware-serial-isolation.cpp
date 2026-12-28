@@ -33,6 +33,14 @@ struct FakeSerial {
 int main() {
   setup();
   assert(modem.started&&pin_config==OUTPUT&&led_state==LOW);
+  // Hostile idle load: on the Uno, digitalWrite() temporarily disables
+  // interrupts. Rewriting an already-low LED every loop can delay the
+  // comparator ISR during sensitive tone-edge timing.
+  const uint32_t initialWrites=pin_writes;
+  assert(initialWrites==1);
+  for(int i=0;i<5000;++i)loop();
+  assert(pin_writes==initialWrites &&
+    "idle receiver must not continually rewrite the unchanged LED");
 #if AUDUINO_SERIAL_DIAGNOSTICS
   assert(Serial.started==115200);
   assert(Serial.writes.size()==1);
@@ -52,6 +60,12 @@ int main() {
   now_ms=1386;loop();assert(led_state==LOW);
   now_ms=1506;loop();assert(led_state==HIGH);
   now_ms=1626;loop();assert(led_state==LOW);
+  assert(pin_writes==initialWrites+6 &&
+    "three flashes require exactly six state transitions");
+  now_ms=3000;
+  for(int i=0;i<5000;++i)loop();
+  assert(pin_writes==initialWrites+6 &&
+    "post-confirmation idle must not create unnecessary LED writes");
 #if AUDUINO_SERIAL_DIAGNOSTICS
   // One startup line, four writes per received byte plus the receipt line.
   assert(Serial.writes.size()==1+5*4+1);

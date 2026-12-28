@@ -13,10 +13,13 @@
 #define HEX 16
 #define F(s) s
 static uint32_t now_ms=0;
+// Fake the Uno's free-running Timer0 count independently of wall-clock time.
+static volatile uint8_t TCNT0=0;
+static uint32_t millis_reads=0;
 static int led_state=-1;
 static int pin_config=-1;
 static uint32_t pin_writes=0;
-uint32_t millis() { return now_ms; }
+uint32_t millis() { ++millis_reads; return now_ms; }
 void pinMode(int pin,int config) { assert(pin==LED_BUILTIN); pin_config=config; }
 void digitalWrite(int pin,int value) { assert(pin==LED_BUILTIN); led_state=value; ++pin_writes; }
 struct FakeSerial {
@@ -30,6 +33,13 @@ struct FakeSerial {
   void println(int v,int radix) { assert(radix==HEX); const char hex[]="0123456789ABCDEF";std::string s;do{s.insert(s.begin(),hex[v%16]);v/=16;}while(v);writes.push_back(s+"\n"); }
 } Serial;
 #include "../firmware/auduino_bridge/auduino_bridge.ino"
+// Each explicit step advances the free-running hardware timer at least half a
+// wrap so that deferred receipt/LED service is due even across millis gaps.
+static void advance(uint32_t t) {
+  now_ms=t;
+  TCNT0=static_cast<uint8_t>(TCNT0+128U);
+  loop();
+}
 int main() {
   setup();
   assert(modem.started&&pin_config==OUTPUT&&led_state==LOW);
@@ -37,10 +47,16 @@ int main() {
   // interrupts. Rewriting an already-low LED every loop can delay the
   // comparator ISR during sensitive tone-edge timing.
   const uint32_t initialWrites=pin_writes;
+  const uint32_t initialMillisReads=millis_reads;
   assert(initialWrites==1);
   for(int i=0;i<5000;++i)loop();
   assert(pin_writes==initialWrites &&
     "idle receiver must not continually rewrite the unchanged LED");
+  // millis() on AVR briefly disables interrupts to atomically read Timer0.
+  // Busy-looping two reads on every idle iteration can delay the original
+  // SoftModem analog-comparator ISR much more often than the former LED bug.
+  assert(millis_reads==initialMillisReads &&
+    "idle receiver must not mask comparator interrupts by repeatedly calling millis");
 #if AUDUINO_SERIAL_DIAGNOSTICS
   assert(Serial.started==115200);
   assert(Serial.writes.size()==1);
@@ -52,18 +68,23 @@ int main() {
   for(char c:std::string("HELLO"))modem.bytes.push_back(c);
   loop();
   assert(modem.bytes.empty());
+  assert(millis_reads==initialMillisReads+1 &&
+    "all queued bytes must share one atomic millis snapshot, not one per byte");
   assert(led_state==LOW); // Not confirmed while trailing guard is open.
-  now_ms=1025;loop();assert(led_state==LOW);
-  now_ms=1026;loop();assert(led_state==HIGH);
-  now_ms=1146;loop();assert(led_state==LOW);
-  now_ms=1266;loop();assert(led_state==HIGH);
-  now_ms=1386;loop();assert(led_state==LOW);
-  now_ms=1506;loop();assert(led_state==HIGH);
-  now_ms=1626;loop();assert(led_state==LOW);
+  advance(1025);assert(led_state==LOW);
+  advance(1026);assert(led_state==HIGH);
+  advance(1146);assert(led_state==LOW);
+  advance(1266);assert(led_state==HIGH);
+  advance(1386);assert(led_state==LOW);
+  advance(1506);assert(led_state==HIGH);
+  advance(1626);assert(led_state==LOW);
   assert(pin_writes==initialWrites+6 &&
     "three flashes require exactly six state transitions");
-  now_ms=3000;
+  advance(3000);
+  const uint32_t finalMillisReads=millis_reads;
   for(int i=0;i<5000;++i)loop();
+  assert(millis_reads==finalMillisReads &&
+    "post-receipt idle must not continuously mask comparator interrupts");
   assert(pin_writes==initialWrites+6 &&
     "post-confirmation idle must not create unnecessary LED writes");
 #if AUDUINO_SERIAL_DIAGNOSTICS

@@ -7,6 +7,7 @@ const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
 const F=require('../web/fsk.js');
+const {receive}=require('./receiver-sync.cjs');
 const html=fs.readFileSync(path.join(__dirname,'../web/index.html'),'utf8');
 assert.match(html,/<audio\b[^>]*id="player"[^>]*>[\s\S]*?<source\b[^>]*type="audio\/wav"/,'typed WAV source is available');
 const script=Array.from(html.matchAll(/<script>([\s\S]*?)<\/script>/g),m=>m[1]).find(s=>s.includes("getElementById('send')"));
@@ -46,9 +47,27 @@ async function check(code){
  const view=new DataView(await buffers.get(source.src).arrayBuffer());
  assert.equal(view.getUint32(24,true),44100);
  assert.equal(view.getUint32(40,true),F.samples([72,69,76,76,79],F.MOBILE_PREAMBLE_BITS,.45).length*2);
+ const pcm=new Int16Array(view.getUint32(40,true)/2);
+ for(let i=0;i<pcm.length;i++)pcm[i]=view.getInt16(44+i*2,true);
+ assert.deepEqual(receive(pcm),[72,69,76,76,79],
+  'independent decoder must recover exactly the bytes from typed playback source');
  els.stop.onclick();
  assert.equal(source.src,'','Stop must remove alternate source too');
  assert(revoked.includes('blob:typed-2'));
+ // A fallback must never retain the prior receiver's waveform.
+ els.receiver.value='webjack';els.receiver.onchange();
+ await els.send.onclick();
+ assert.equal(player.src,'');
+ const webjackSource=source.src;
+ assert.match(webjackSource,/^blob:/);
+ const webjackBytes=await buffers.get(webjackSource).arrayBuffer();
+ const samples=new Int16Array(new DataView(webjackBytes).getUint32(40,true)/2);
+ const wavView=new DataView(webjackBytes);
+ for(let i=0;i<samples.length;i++)samples[i]=wavView.getInt16(44+i*2,true);
+ assert.deepEqual(receive(samples),[72,69,76,76,79],
+  'fallback must still honor WebJack receiver selection');
+ els.stop.onclick();
+ assert.equal(source.src,'');
 }
 (async()=>{await check(3);await check(4);
  console.log('PASS: old-Safari typed-WAV fallback, explicit gesture, no stale replay, unchanged waveform');

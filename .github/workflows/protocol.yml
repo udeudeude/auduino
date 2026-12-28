@@ -37,6 +37,7 @@ jobs:
           test "$(git hash-object /tmp/webjack-decoder.js)" = "71fa28e1f9fc67ae0619203682aca886e998534e"
           node tests/upstream-webjack-decode.cjs /tmp/webjack-decoder.js
       - run: node tests/mobile-startup.cjs
+      - run: node tests/offline-cache-refresh.cjs
       - run: node tests/offline-shell.cjs
       - run: node tests/offline-readiness.cjs
   firmware:

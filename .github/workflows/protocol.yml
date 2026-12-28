@@ -47,8 +47,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: c++ -std=c++11 -Wall -Wextra -Werror -pedantic tests/firmware-receipt.cpp -o /tmp/auduino-firmware-receipt && /tmp/auduino-firmware-receipt
+      - run: c++ -std=c++11 -Wall -Wextra -Werror -pedantic -Itests/fixtures tests/firmware-serial-isolation.cpp -o /tmp/auduino-quiet-receive && /tmp/auduino-quiet-receive
+      - run: c++ -std=c++11 -Wall -Wextra -Werror -pedantic -DAUDUINO_SERIAL_DIAGNOSTICS=1 -Itests/fixtures tests/firmware-serial-isolation.cpp -o /tmp/auduino-traced-receive && /tmp/auduino-traced-receive
       - uses: arduino/setup-arduino-cli@v2
       - run: arduino-cli core update-index
       - run: arduino-cli core install arduino:avr
       - run: arduino-cli lib install SoftModem
       - run: arduino-cli compile --fqbn arduino:avr:uno firmware/auduino_bridge
+      - run: arduino-cli compile --fqbn arduino:avr:uno --build-property compiler.cpp.extra_flags=-DAUDUINO_SERIAL_DIAGNOSTICS=1 firmware/auduino_bridge

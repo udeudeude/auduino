@@ -81,6 +81,26 @@ The change affects web delivery, **not** the SoftModem byte protocol.
 
 **Receiver switching now interrupts any active transmission**, rather than leaving a long Arduino waveform playing while the interface reports WebJack mode. Playback completion events from an aborted packet are ignored. Test with `node tests/browser-interaction.cjs`.
 
+## Firmware receive timing and optional USB diagnostics
+
+Original arms22 SoftModem uses analog-comparator falling-edge interrupts and
+Timer2 to decode the 1225-baud signal. Auduino's first-stage sketch previously
+printed several serial fragments for every received byte at 115200 baud, creating
+avoidable UART transmission interrupts and receive-loop work while the modem
+was decoding. On a timing-sensitive Uno this is a compatibility risk, not a
+physically measured failure.
+
+**Default firmware is now UART-quiet.** The built-in LED still flashes three
+times on a guarded, isolated HELLO, and no Serial connection is required.
+For a deliberate USB byte trace, compile the sketch with the flag
+-DAUDUINO_SERIAL_DIAGNOSTICS=1 and open Serial Monitor at 115200 baud.
+Disable tracing again when evaluating marginal reception. Both configurations
+compile for Arduino Uno in continuous integration and are exercised through
+the real sketch in tests/firmware-serial-isolation.cpp. This removes one
+possible source of software timing interference; it does not repair lost
+comparator edges caused by weak voltage, bad wiring or analogue noise, and
+does not replace hardware reception measurements.
+
 ## Electrical level check (no extra gear)
 
 The original SoftModem instructions give a comparator threshold **0.20 V above midpoint for the 5 V example**, but **0.30 V above midpoint for the 3.3 V example**; their generic formula and 5 V number disagree. Auduino previously defaulted to 22% digital level, which can be below this threshold even when every digital protocol test passes. **Play packet** now starts at 45%. **Check signal levels** now sends three separate, unchanged `HELLO` packets at **each** of 22%, 45%, and 68% (nine total) with a fresh startup carrier per attempt, 750 ms then 910 ms of silence between attempts, and two seconds between levels. The brief repeat is deliberate: one missing comparator edge or short playback dropout need not make an entire level appear dead. Watch for the firmware's three LED flashes, and gradually adjust physical headphone volume if required. **Play packet never repeats commands**, because repeating arbitrary commands can cause dangerous duplicate actions. This is a probabilistic diagnostic improvement, not error correction or proof of hardware reception. Slider percentages are **not** measured volts. A damaged or incorrectly wired input will not be fixed by increasing the digital level. See [circuit and calibration](docs/circuit.md) and the new independent `tests/comparator-calibration.cjs` regression. No physical reception has yet been verified.

@@ -87,6 +87,18 @@ int main() {
     "post-receipt idle must not continuously mask comparator interrupts");
   assert(pin_writes==initialWrites+6 &&
     "post-confirmation idle must not create unnecessary LED writes");
+  // A half-wrap timer gate must behave across the actual 8-bit counter
+  // rollover (250 -> 121 = 127 ticks, 250 -> 122 = 128 ticks).
+  const uint32_t beforeWrap=millis_reads;
+  lastServiceTick=250;
+  TCNT0=121;
+  loop();
+  assert(millis_reads==beforeWrap &&
+    "Timer0 gate must not fire at 127 elapsed ticks across rollover");
+  TCNT0=122;
+  loop();
+  assert(millis_reads==beforeWrap+1 &&
+    "Timer0 gate must fire at 128 elapsed ticks across rollover");
 #if AUDUINO_SERIAL_DIAGNOSTICS
   // One startup line, four writes per received byte plus the receipt line.
   assert(Serial.writes.size()==1+5*4+1);

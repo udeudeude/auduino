@@ -153,3 +153,16 @@ This is a better *diagnostic*, not an authenticated packet protocol: the
 original SoftModem streams raw bytes without packet boundaries, integrity
 checks, or a guarantee against accidental `HELLO` substrings. Hardware
 verification is still necessary. Waveform framing and WebJack remain unchanged.
+
+## Safari WAV MIME recovery
+
+The first playback attempt retains the ordinary `audio.src = blob:` behavior. Some older
+WebKit media pipelines cannot infer the format of a Blob object URL and report
+`MEDIA_ERR_DECODE` or `MEDIA_ERR_SRC_NOT_SUPPORTED`, even when the WAV itself is valid.
+After one of those errors, the **next explicit Play packet / Arduino signal check**
+uses a nested `<source type="audio/wav">` element to give the media parser an
+unambiguous format hint. There is **no automatic retry**, which would lose
+mobile Safari's required user activation. Stop, changing receiver, and media
+completion unload either path and revoke its object URL. Test with
+`node tests/typed-wav-recovery.cjs`; this software simulation does not show
+that an actual iPad played the recording. See [WebKit bug 198015, comment 3](https://bugs.webkit.org/show_bug.cgi?id=198015#c3).

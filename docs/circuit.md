@@ -98,3 +98,12 @@ The regression test is `node tests/native-replay-safety.cjs`.
 The media reset follows the HTMLMediaElement load behavior, which is widely
 supported but has not been physically exercised on an older iPad. This is a
 browser state-safety repair, not evidence of successful physical decoding.
+
+## Older-Safari WAV source fallback
+
+If an older iPad reports a WAV decoding or unsupported-format error on first
+playback, **press Play packet again**. The next user-initiated attempt gives
+WebKit an explicit `<source type="audio/wav">` rather than relying on the
+Blob URL's implicit format. This is a targeted parser-compatibility fallback,
+not proof that the headphone jack emitted sound. If both attempts fail, check
+browser media support before diagnosing the comparator or cable.

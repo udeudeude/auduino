@@ -15,6 +15,10 @@
 
 SoftModem modem;
 ReceiptProof proof;
+// The stock ATmega328P digitalWrite() briefly masks interrupts, even when
+// asked to write the pin's existing value. Comparator tone edges are timing
+// sensitive. Only touch the LED port when the three-flash proof changes it.
+bool ledIsHigh=false;
 #if AUDUINO_SERIAL_DIAGNOSTICS
 unsigned long received = 0;
 #endif
@@ -22,6 +26,7 @@ unsigned long received = 0;
 void setup() {
   pinMode(LED_BUILTIN, OUTPUT);
   digitalWrite(LED_BUILTIN, LOW);
+  ledIsHigh=false;
 #if AUDUINO_SERIAL_DIAGNOSTICS
   Serial.begin(115200);
 #endif
@@ -53,5 +58,9 @@ void loop() {
 #else
   (void)confirmed;
 #endif
-  digitalWrite(LED_BUILTIN, proof.led(millis()) ? HIGH : LOW);
+  const bool nextLed=proof.led(millis());
+  if(nextLed!=ledIsHigh){
+    digitalWrite(LED_BUILTIN, nextLed ? HIGH : LOW);
+    ledIsHigh=nextLed;
+  }
 }

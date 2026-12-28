@@ -67,7 +67,7 @@ function makeWorker(failInstall=false){
     versionReply(data){
       const replies=[];
       assert.equal(typeof listeners.message,'function','worker must answer release identity');
-      listeners.message({data,ports:[{postMessage(reply){replies.push(reply);}}]});
+      listeners.message({data,source:{postMessage(reply){replies.push(reply);}}});
       return replies;
     },
     async get(relative,method='GET'){
@@ -87,8 +87,10 @@ function makeWorker(failInstall=false){
   assert(worker.skipped,'worker must activate only after complete caching');
   const version=source.match(/CACHE_NAME='(auduino-shell-v[0-9]+)'/);
   assert(version);
-  const response=worker.versionReply({type:'auduino-version-request'});
+  const response=worker.versionReply({type:'auduino-version-request',id:'test-request'});
   assert.equal(response.length,1,'active worker sends one release identity');
+  assert.equal(response[0].type,'auduino-version-response');
+  assert.equal(response[0].id,'test-request');
   assert.equal(response[0].cache,version[1],
     'actual active worker must identify the exact release it serves');
   assert.deepEqual(worker.versionReply({type:'some-other-message'}),[],

@@ -1,6 +1,6 @@
 /* Auduino offline application shell. Bump version on every release. */
 'use strict';
-const CACHE_NAME='auduino-shell-v22';
+const CACHE_NAME='auduino-shell-v23';
 const SHELL=['./','./index.html','./fsk.js','./manifest.webmanifest'];
 const scope=new URL(self.registration.scope);
 const shellPaths=new Set(SHELL.map(path=>new URL(path,scope).pathname));
@@ -29,4 +29,13 @@ self.addEventListener('fetch',event=>{
   event.respondWith(caches.open(CACHE_NAME)
     .then(cache=>cache.match(request,{ignoreSearch:true}))
     .then(cached=>cached||fetch(request)));
+});
+
+// Cache presence does not establish which worker will serve the next offline
+// navigation. The page asks the ACTIVE worker for its live release identity;
+// an obsolete worker cannot certify a newer cache created by a waiting one.
+self.addEventListener('message',event=>{
+  if(!event.data||event.data.type!=='auduino-version-request'||
+     !event.ports||!event.ports[0])return;
+  event.ports[0].postMessage({cache:CACHE_NAME});
 });

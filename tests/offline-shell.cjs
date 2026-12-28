@@ -85,10 +85,11 @@ function makeWorker(failInstall=false){
   const worker=makeWorker();
   await worker.phase('install');
   assert(worker.skipped,'worker must activate only after complete caching');
-  const version=source.match(/CACHE_NAME='(auduino-shell-v\\d+)'/);
+  const version=source.match(/CACHE_NAME='(auduino-shell-v[0-9]+)'/);
   assert(version);
-  assert.deepEqual(worker.versionReply({type:'auduino-version-request'}),
-    [{cache:version[1]}],
+  const response=worker.versionReply({type:'auduino-version-request'});
+  assert.equal(response.length,1,'active worker sends one release identity');
+  assert.equal(response[0].cache,version[1],
     'actual active worker must identify the exact release it serves');
   assert.deepEqual(worker.versionReply({type:'some-other-message'}),[],
     'unrelated messages cannot trigger offline release replies');

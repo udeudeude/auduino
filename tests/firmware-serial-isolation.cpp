@@ -110,6 +110,11 @@ int main() {
   // rollover (250 -> 121 = 127 ticks, 250 -> 122 = 128 ticks).
   // First establish a last serviced Timer0 count near rollover through the
   // public loop, without depending on the firmware's internal state name.
+  // Reestablish a serviced count half a wrap away. The new burst-rejection
+  // fixture changed the number of previous service calls; the rollover test
+  // must not depend on that incidental count.
+  TCNT0=static_cast<uint8_t>(TCNT0+128U);
+  loop();
   TCNT0=250;
   loop();
   const uint32_t beforeWrap=millis_reads;

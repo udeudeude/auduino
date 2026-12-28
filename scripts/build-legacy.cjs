@@ -67,14 +67,16 @@ function render(html){
   out=out.replace(modern,legacy+'</body></html>');
   return out;
 }
-const output=render(source);
-if(process.argv.indexOf('--check')!==-1){
-  if(!fs.existsSync(dest)||fs.readFileSync(dest,'utf8')!==output){
-    console.error('web/legacy.html is stale. Run node scripts/build-legacy.cjs');
-    process.exitCode=1;
-  }else console.log('PASS: legacy page generated from current transmitter without drift');
-}else{
-  fs.writeFileSync(dest,output);
-  console.log('Updated web/legacy.html');
+if(require.main===module){
+  const output=render(source);
+  if(process.argv.indexOf('--check')!==-1){
+    if(!fs.existsSync(dest)||fs.readFileSync(dest,'utf8')!==output){
+      console.error('web/legacy.html is stale. Run node scripts/build-legacy.cjs');
+      process.exitCode=1;
+    }else console.log('PASS: legacy page generated from current transmitter without drift');
+  }else{
+    fs.writeFileSync(dest,output);
+    console.log('Updated web/legacy.html');
+  }
 }
 module.exports={render};

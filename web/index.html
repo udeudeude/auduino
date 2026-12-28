@@ -189,32 +189,40 @@ window.addEventListener('pagehide',function(){
  // That older worker, not the cache's name, decides what loads offline.
  // Ask the actual active worker for its runtime identity. This also works
  // on first installation, when navigator.serviceWorker.controller is null.
+ var versionQuerySerial=0;
  function verifyActiveRelease(registration){
    return new Promise(function(resolve,reject){
      var worker=registration&&registration.active;
-     if(!worker||typeof MessageChannel==='undefined'){
+     if(!worker||!navigator.serviceWorker||
+        typeof navigator.serviceWorker.addEventListener!=='function'||
+        typeof navigator.serviceWorker.removeEventListener!=='function'){
        reject(Error('No identifiable active offline worker'));return;
      }
-     var channel=new MessageChannel();
-     var finished=false;
-     var timer=setTimeout(function(){
+     // Correlate the response to this live check, not another page or an
+     // earlier request. Standard client messages avoid iOS 11.3 port-transfer
+     // failures; no MessageChannel dependency on the oldest offline browsers.
+     var id='auduino-'+Date.now()+'-'+Math.random()+'-'+(++versionQuerySerial);
+     var finished=false,timer;
+     function complete(error,cache){
        if(finished)return;
-       finished=true;channel.port1.close();
-       reject(Error('Active worker did not identify its release'));
-     },400);
-     channel.port1.onmessage=function(event){
-       if(finished)return;
-       finished=true;clearTimeout(timer);channel.port1.close();
-       if(event.data&&event.data.cache===expectedCache)resolve();
+       finished=true;
+       clearTimeout(timer);
+       navigator.serviceWorker.removeEventListener('message',onReply);
+       if(error)reject(error);
+       else if(cache===expectedCache)resolve();
        else reject(Error('Active service worker belongs to another release'));
-     };
-     try{
-       worker.postMessage({type:'auduino-version-request'},[channel.port2]);
-     }catch(error){
-       if(!finished){
-         finished=true;clearTimeout(timer);channel.port1.close();reject(error);
-       }
      }
+     function onReply(event){
+       var data=event.data;
+       if(!data||data.type!=='auduino-version-response'||data.id!==id)return;
+       complete(null,data.cache);
+     }
+     navigator.serviceWorker.addEventListener('message',onReply);
+     timer=setTimeout(function(){
+       complete(Error('Active worker did not identify its release'));
+     },400);
+     try{worker.postMessage({type:'auduino-version-request',id:id});}
+     catch(error){complete(error);}
    });
  }
  function verifyCurrentShell(registration){

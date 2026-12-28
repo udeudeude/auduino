@@ -50,8 +50,10 @@ a service worker.
 entry can exist while an older service worker is still active and serving
 obsolete files. The previous readiness check could falsely say **Offline ready**
 in that interval. The page now queries the actual
-`ServiceWorkerRegistration.active` worker over a `MessageChannel` and requires
-its reported release to equal the fully cached release. It retries during
+`ServiceWorkerRegistration.active` worker with correlated client messages and
+requires its reported release to equal the fully cached release. It avoids
+transferred `MessageChannel` ports because early iOS 11.3 WebKit had known
+inter-worker port-transfer defects. It retries during
 activation and reports **Offline not ready** if the old worker never responds
 or a matching worker never activates. First-time installs do not require
 `navigator.serviceWorker.controller`, which can legitimately be null until

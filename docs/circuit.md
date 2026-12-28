@@ -107,3 +107,9 @@ WebKit an explicit `<source type="audio/wav">` rather than relying on the
 Blob URL's implicit format. This is a targeted parser-compatibility fallback,
 not proof that the headphone jack emitted sound. If both attempts fail, check
 browser media support before diagnosing the comparator or cable.
+
+## HTTP cache and offline release integrity
+
+A **new Cache Storage name is not sufficient to guarantee new file contents**. A still-fresh browser HTTP cache can supply a previous `fsk.js` or HTML response to a service worker's `cache.addAll()`, leaving an apparently current offline release with obsolete transmitter bytes. Starting with shell **v20**, the install phase uses `Request(..., {cache: 'reload'})` for all four shell assets, fetching from the network rather than the browser HTTP cache before saving them to the named offline cache. Installation must finish successfully before `skipWaiting()`; an unsuccessful update must not erase the preceding working release. The exact regression is `node tests/offline-cache-refresh.cjs`, which simulates an obsolete but fresh HTTP cache.
+
+This fix affects offline **installation/upgrades**, not the actual 1225-baud signal, original WebJack framing, or analogue circuit. Offline reopens still require a compatible browser (Safari on iOS 11.3 or newer) and retained storage. A current cache containing four files does not prove a particular iPad has played any sound.

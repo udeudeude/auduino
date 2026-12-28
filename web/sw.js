@@ -36,6 +36,10 @@ self.addEventListener('fetch',event=>{
 // an obsolete worker cannot certify a newer cache created by a waiting one.
 self.addEventListener('message',event=>{
   if(!event.data||event.data.type!=='auduino-version-request'||
-     !event.ports||!event.ports[0])return;
-  event.ports[0].postMessage({cache:CACHE_NAME});
+     typeof event.data.id!=='string'||!event.source||
+     typeof event.source.postMessage!=='function')return;
+  // Reply directly to the requesting client rather than transferring a
+  // MessageChannel port. Early iOS 11.3 WebKit had transferred-port bugs.
+  event.source.postMessage({type:'auduino-version-response',
+    id:event.data.id,cache:CACHE_NAME});
 });

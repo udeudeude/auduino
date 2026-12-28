@@ -183,6 +183,10 @@ requires a preceding 25 ms quiet gap, five consecutive bytes no more than
 25 ms apart, and **more than 25 ms of trailing quiet** before its three-flash
 confirmation. The firmware drains queued bytes before checking the trailing
 gap. A second byte arriving within that window cancels the provisional receipt.
+It now also **disqualifies any batch of two or more queued bytes**: those
+bytes share one software timestamp, which cannot establish the actual
+inter-byte spacing. Even a complete buffered `HELLO` must not trigger the
+LED; separately polled, correctly spaced bytes still do.
 
 The diagnostic waveform still sends the original raw SoftModem bytes with
 no added framing; the browser and WebJack signals are unchanged. This is

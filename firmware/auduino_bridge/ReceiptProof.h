@@ -35,6 +35,18 @@ public:
     }
   }
 
+  // If the firmware drains multiple bytes at once, they lack separate
+  // arrival timestamps. A stalled loop could make a 100-ms-spaced HELLO
+  // look like five immediately consecutive bytes. Reject the entire batch,
+  // including any candidate carried over from earlier service passes.
+  // Existing flashes from a previously confirmed receipt are unaffected.
+  void rejectBufferedBatch(uint32_t now) {
+    matched_ = 0;
+    pending_ = false;
+    lastByteAt_ = now;
+    haveByte_ = true;
+  }
+
   // The firmware polls only after draining the receive queue, including
   // during silence. Unsigned subtraction handles millis() counter rollover.
   bool poll(uint32_t now) {

@@ -84,7 +84,14 @@ isolated receipts and 32-bit clock rollover are covered by the firmware test.
 
 This is a conservative stream-isolation heuristic, not an actual packet
 boundary detector. SoftModem does not timestamp bytes as they arrive in its
-buffer, so queued messages with ambiguous spacing are rejected. It does not
+buffer. **The firmware now rejects the entire receive batch whenever it
+drains more than one queued byte in one pass**, rather than treating their
+shared `millis()` timestamp as proof that they arrived within 25 ms.
+A previously started partial match is also cancelled. Normal sequential
+8N1 bytes (~8.16 ms per byte) are polled individually at least every
+512 microseconds. A receiver delayed enough to accumulate multiple bytes
+will deliberately miss a positive diagnostic rather than flash falsely.
+See `tests/firmware-serial-isolation.cpp` for the attack and recovery tests. It does not
 establish cable integrity, a measured error rate or message authentication.
 
 ## Preventing stale native audio replay

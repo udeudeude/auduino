@@ -48,7 +48,21 @@ int main() {
   assert(repeated.led(2062)); // A new isolated receipt restarts the flashes.
 
   ReceiptProof delayed, boundary, fragmented, scattered, buffered;
-  isolated(buffered, 1000, 0); // Receive buffer can be drained at once.
+  // A single software timestamp for five backlogged bytes is NOT evidence
+  // that they arrived 8-9 ms apart; the actual sketch must invalidate it.
+  stream(buffered, "HELLO", 1000, 0);
+  buffered.rejectBufferedBatch(1000);
+  assert(!buffered.poll(1100));
+  isolated(buffered, 2000);
+  ReceiptProof bufferedContinuation, bufferedPending;
+  bufferedContinuation.consume('H', 1000);
+  bufferedContinuation.consume('E', 1009);
+  bufferedContinuation.rejectBufferedBatch(1009);
+  stream(bufferedContinuation, "LLO", 1018);
+  assert(!bufferedContinuation.poll(1100));
+  stream(bufferedPending, "HELLO", 1000);
+  bufferedPending.rejectBufferedBatch(1036);
+  assert(!bufferedPending.poll(1100));
   isolated(boundary, 1000, 25);
   stream(fragmented, "HELLO", 1000, 26);
   assert(!fragmented.poll(1200));
@@ -76,5 +90,5 @@ int main() {
   next.consume('X', 1000+4*9+26);
   assert(!next.poll(1100));
 
-  std::cout << "PASS: isolated HELLO, prefix/suffix rejection, timing, rollover, buffered bytes, three LED flashes\n";
+  std::cout << "PASS: isolated HELLO, contaminated and ambiguous batch rejection, timing, rollover, three LED flashes\n";
 }

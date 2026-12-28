@@ -68,11 +68,14 @@ void loop() {
   // A single time snapshot covers the entire buffered batch and the LED
   // proof. Never repeatedly mask interrupts while spinning or per byte.
   const uint32_t now=millis();
+  uint8_t drained=0;
   while (modem.available()) {
     int value = modem.read();
     if (value < 0) break;
     // Drain queued data before considering the trailing quiet guard complete.
     proof.consume(static_cast<uint8_t>(value), now);
+    // Saturate at two: only "more than one" matters, never a byte count.
+    if(drained<2)++drained;
 #if AUDUINO_SERIAL_DIAGNOSTICS
     ++received;
     Serial.print(F("RX #"));
@@ -83,6 +86,9 @@ void loop() {
 #endif
     // Echo remains disabled pending electrical verification of the mic return.
   }
+  // Backlogged bytes all received the same software timestamp. Never
+  // certify their spacing as an isolated HELLO; fail closed before poll().
+  if(drained>1)proof.rejectBufferedBatch(now);
   const bool confirmed = proof.poll(now);
 #if AUDUINO_SERIAL_DIAGNOSTICS
   if (confirmed) Serial.println(F("CONFIRMED: isolated HELLO received"));

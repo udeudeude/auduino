@@ -64,20 +64,39 @@ int main() {
   assert(Serial.started==0);
   assert(Serial.writes.empty());
 #endif
+  // Attack: modem ISR has collected five bytes while the foreground loop
+  // was delayed. Their real spacing is unknowable from the shared snapshot.
+  // In the old firmware this false "isolated HELLO" flashed after 26 ms.
+  const std::string hello="HELLO";
   now_ms=1000;
-  for(char c:std::string("HELLO"))modem.bytes.push_back(c);
+  for(char c:hello)modem.bytes.push_back(c);
   loop();
   assert(modem.bytes.empty());
   assert(millis_reads==initialMillisReads+1 &&
-    "all queued bytes must share one atomic millis snapshot, not one per byte");
-  assert(led_state==LOW); // Not confirmed while trailing guard is open.
-  advance(1025);assert(led_state==LOW);
-  advance(1026);assert(led_state==HIGH);
-  advance(1146);assert(led_state==LOW);
-  advance(1266);assert(led_state==HIGH);
-  advance(1386);assert(led_state==LOW);
-  advance(1506);assert(led_state==HIGH);
-  advance(1626);assert(led_state==LOW);
+    "the whole buffered receive must still use one millis snapshot");
+  assert(led_state==LOW);
+  advance(1030);
+  assert(led_state==LOW &&
+    "backlogged HELLO must not masquerade as a timed, isolated receipt");
+
+  // Ordinary sequential on-wire delivery still confirms. A five-byte
+  // SoftModem message at 1225 baud arrives about 8 ms per character.
+  for(size_t i=0;i<hello.size();++i){
+    now_ms=2000+static_cast<uint32_t>(i)*9;
+    modem.bytes.push_back(hello[i]);
+    loop();
+    assert(modem.bytes.empty());
+  }
+  assert(millis_reads==initialMillisReads+7 &&
+    "one buffered batch, one quiet poll and five individual bytes");
+  assert(led_state==LOW);
+  advance(2061);assert(led_state==LOW);
+  advance(2062);assert(led_state==HIGH);
+  advance(2182);assert(led_state==LOW);
+  advance(2302);assert(led_state==HIGH);
+  advance(2422);assert(led_state==LOW);
+  advance(2542);assert(led_state==HIGH);
+  advance(2662);assert(led_state==LOW);
   assert(pin_writes==initialWrites+6 &&
     "three flashes require exactly six state transitions");
   advance(3000);
@@ -103,8 +122,9 @@ int main() {
   assert(millis_reads==beforeWrap+1 &&
     "Timer0 gate must fire at 128 elapsed ticks across rollover");
 #if AUDUINO_SERIAL_DIAGNOSTICS
-  // One startup line, four writes per received byte plus the receipt line.
-  assert(Serial.writes.size()==1+5*4+1);
+  // One startup line, four writes per byte across rejected and valid batches,
+  // and exactly one successful receipt line.
+  assert(Serial.writes.size()==1+10*4+1);
   assert(Serial.writes[1]=="RX #"&&Serial.writes[4]=="48\n");
   assert(Serial.writes.back()=="CONFIRMED: isolated HELLO received\n");
 #else

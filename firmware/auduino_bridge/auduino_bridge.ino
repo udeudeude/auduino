@@ -1,6 +1,6 @@
 // Auduino first-stage raw SoftModem receive test.
 // Requires arms22 SoftModem library on an ATmega328P Arduino Uno.
-// The built-in LED flashes three times ONLY when the exact bytes HELLO arrive.
+// The built-in LED flashes three times ONLY for an isolated HELLO receive.
 // USB Serial is an optional diagnostic; the confirmation works standalone.
 #include <SoftModem.h>
 #include "ReceiptProof.h"
@@ -22,14 +22,16 @@ void loop() {
     int value = modem.read();
     if (value < 0) break;
     ++received;
-    bool matched = proof.consume(static_cast<uint8_t>(value), millis());
+    // Drain every queued byte before considering the quiet guard complete.
+    proof.consume(static_cast<uint8_t>(value), millis());
     Serial.print(F("RX #"));
     Serial.print(received);
     Serial.print(F(": 0x"));
     if (value < 16) Serial.print('0');
     Serial.println(value, HEX);
-    if (matched) Serial.println(F("CONFIRMED: exact HELLO received"));
     // Echo remains disabled pending electrical verification of the mic return.
   }
+  // Poll even in silence; the last byte alone cannot prove packet isolation.
+  if (proof.poll(millis())) Serial.println(F("CONFIRMED: isolated HELLO received"));
   digitalWrite(LED_BUILTIN, proof.led(millis()) ? HIGH : LOW);
 }

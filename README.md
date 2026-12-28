@@ -30,7 +30,7 @@ Verify a documented audio-output-to-Arduino receive circuit on a breadboard, wit
 
 ## Status
 
-A software transmitter and independent regression test are implemented. Run `node tests/independent-fsk-decode.cjs` and `node tests/receiver-sync.cjs` from the repository root. The Arduino sketch now gives **three non-blocking LED flashes only for the exact received bytes `HELLO`**; incidental or corrupted bytes no longer falsely look like a successful first connection. `tests/firmware-receipt.cpp` verifies the receipt detector and flash timing. GitHub Actions also compiles the sketch for Arduino Uno. The browser now defaults to a **250 ms HIGH-carrier startup guard** for original Arduino SoftModem, to withstand simulated initial playback loss. **This long carrier is NOT compatible with the WebJack browser decoder**, which only accepts acquisition runs of 12 to 69 bits (its 49-bit reference preamble plus 20). Select **WebJack browser** in the receiver selector for the original 49-bit, approximately 40 ms HIGH carrier. That mode now precedes the short carrier with a **350 ms alternating short-tone wake-up sequence** (four LOW bits, four HIGH bits, repeated, ending LOW), protecting the WebJack carrier against clipped mobile playback startup **without** exceeding its 69-bit upper acquisition limit. The original WebJack detector treats **any** 12-to-69-symbol tone run as an acquisition candidate, regardless of polarity: the previous continuous 350 ms LOW wake failed after about 300 ms of startup clipping, when its shortened tail impersonated a valid preamble. The alternating wake keeps every wake run shorter than 12 bits regardless of how much of its beginning is clipped, preserving the original 49-bit HIGH acquisition carrier. This is software-simulated protection, not measured iOS startup loss. The original WebJack streaming decoder also needs a final mark-to-space transition to flush its last received byte: browser mode now uses one HIGH trailing bit followed by one LOW terminator, while Arduino mode retains its seven HIGH trailing bits and no LOW terminator. Both modes preserve the same 8N1 bytes and 4900/7350 Hz tones. `tests/upstream-webjack-decode.cjs` checks actual browser-generated WAV against the pinned, unmodified upstream decoder in GitHub Actions. Run `node tests/mobile-startup.cjs` to test clipped browser-generated WAV samples, and `node tests/webjack-interop.cjs` to verify both selectable real browser waveforms and the upstream WebJack acquisition limit. Actual Arduino hardware communication and mobile-browser playback have **not** yet been verified.
+A software transmitter and independent regression test are implemented. Run `node tests/independent-fsk-decode.cjs` and `node tests/receiver-sync.cjs` from the repository root. The Arduino sketch now gives **three non-blocking LED flashes only after an isolated `HELLO` receipt**; incidental or corrupted bytes no longer falsely look like a successful first connection. `tests/firmware-receipt.cpp` verifies the receipt detector and flash timing. GitHub Actions also compiles the sketch for Arduino Uno. The browser now defaults to a **250 ms HIGH-carrier startup guard** for original Arduino SoftModem, to withstand simulated initial playback loss. **This long carrier is NOT compatible with the WebJack browser decoder**, which only accepts acquisition runs of 12 to 69 bits (its 49-bit reference preamble plus 20). Select **WebJack browser** in the receiver selector for the original 49-bit, approximately 40 ms HIGH carrier. That mode now precedes the short carrier with a **350 ms alternating short-tone wake-up sequence** (four LOW bits, four HIGH bits, repeated, ending LOW), protecting the WebJack carrier against clipped mobile playback startup **without** exceeding its 69-bit upper acquisition limit. The original WebJack detector treats **any** 12-to-69-symbol tone run as an acquisition candidate, regardless of polarity: the previous continuous 350 ms LOW wake failed after about 300 ms of startup clipping, when its shortened tail impersonated a valid preamble. The alternating wake keeps every wake run shorter than 12 bits regardless of how much of its beginning is clipped, preserving the original 49-bit HIGH acquisition carrier. This is software-simulated protection, not measured iOS startup loss. The original WebJack streaming decoder also needs a final mark-to-space transition to flush its last received byte: browser mode now uses one HIGH trailing bit followed by one LOW terminator, while Arduino mode retains its seven HIGH trailing bits and no LOW terminator. Both modes preserve the same 8N1 bytes and 4900/7350 Hz tones. `tests/upstream-webjack-decode.cjs` checks actual browser-generated WAV against the pinned, unmodified upstream decoder in GitHub Actions. Run `node tests/mobile-startup.cjs` to test clipped browser-generated WAV samples, and `node tests/webjack-interop.cjs` to verify both selectable real browser waveforms and the upstream WebJack acquisition limit. Actual Arduino hardware communication and mobile-browser playback have **not** yet been verified.
 
 ## Offline browser operation
 
@@ -139,20 +139,24 @@ its 250 ms startup guard are unchanged.** The upstream decoder is tested at
 and with long binary payloads. This avoids a demonstrated software failure,
 but is not evidence of physical microphone or Arduino reception.
 
-## Receipt proof timing and its limits
+## Isolated receipt proof and its limits
 
-The Uno's three-flash `HELLO` proof now requires each successive received
-byte to be processed within **25 milliseconds** of the previous one. At
-1225 bits per second with 8N1 framing, consecutive bytes nominally take
-**8.16 milliseconds** each; the former 250-millisecond allowance could
-wrongly combine five separate 100-millisecond-spaced fragments into a
-successful-looking receipt. The updated test reproduces that false positive
-and checks normal, buffered, boundary, and timer-rollover behavior.
+The Uno used to flash as soon as it saw the five bytes `HELLO`, including
+inside `XHELLO`, `HELLOX`, and `HELLOHELLO`. That is not evidence that an
+*entire* diagnostic transmission arrived intact. The receipt matcher now
+requires a preceding 25 ms quiet gap, five consecutive bytes no more than
+25 ms apart, and **more than 25 ms of trailing quiet** before its three-flash
+confirmation. The firmware drains queued bytes before checking the trailing
+gap. A second byte arriving within that window cancels the provisional receipt.
 
-This is a better *diagnostic*, not an authenticated packet protocol: the
-original SoftModem streams raw bytes without packet boundaries, integrity
-checks, or a guarantee against accidental `HELLO` substrings. Hardware
-verification is still necessary. Waveform framing and WebJack remain unchanged.
+The diagnostic waveform still sends the original raw SoftModem bytes with
+no added framing; the browser and WebJack signals are unchanged. This is
+an intentionally conservative *isolation heuristic*, not an authenticated
+packet boundary or checksum. Buffered bytes have no actual arrival timestamps,
+so ambiguity is rejected rather than certifying a possibly contaminated
+receipt. Confirmation now begins at least 26 ms after the final O, well within
+the 750 ms between calibration retries. Run `tests/firmware-receipt.cpp` to
+exercise suffix/prefix contamination, recovery, timer rollover and LED timing.
 
 ## Safari WAV MIME recovery
 

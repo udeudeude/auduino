@@ -3,60 +3,78 @@
 #include <iostream>
 #include "../firmware/auduino_bridge/ReceiptProof.h"
 
-static int stream(ReceiptProof& p, const char* data, uint32_t start, uint32_t gap = 9) {
-  int confirmed = 0;
+static void stream(ReceiptProof& p, const char* data, uint32_t start, uint32_t gap = 9) {
   for (uint32_t i = 0; data[i] != '\0'; ++i)
-    if (p.consume(static_cast<uint8_t>(data[i]), start + i * gap)) ++confirmed;
-  return confirmed;
+    p.consume(static_cast<uint8_t>(data[i]), start + i * gap);
 }
-
+static void isolated(ReceiptProof& p, uint32_t start, uint32_t gap = 9) {
+  stream(p, "HELLO", start, gap);
+  assert(!p.poll(start + 4 * gap + 25));        // Inclusive guard is provisional.
+  assert(p.poll(start + 4 * gap + 26));         // Silence confirms receipt.
+  assert(!p.poll(start + 4 * gap + 30));        // Confirmation is one-shot.
+}
 int main() {
   ReceiptProof p;
   assert(!p.led(0));
-  assert(stream(p, "HELLO", 1000) == 1);
-  assert(p.led(1036));                 // First 120ms pulse
-  assert(p.led(1155));
-  assert(!p.led(1156));
-  assert(!p.led(1275));
-  assert(p.led(1276));
-  assert(p.led(1395));
-  assert(!p.led(1396));
-  assert(!p.led(1515));
-  assert(p.led(1516));
-  assert(p.led(1635));
-  assert(!p.led(1636));               // Three pulses, then permanently off
+  isolated(p, 1000);
+  assert(p.led(1062));
+  assert(p.led(1181));
+  assert(!p.led(1182));
+  assert(!p.led(1301));
+  assert(p.led(1302));
+  assert(p.led(1421));
+  assert(!p.led(1422));
+  assert(!p.led(1541));
+  assert(p.led(1542));
+  assert(p.led(1661));
+  assert(!p.led(1662));
   assert(!p.led(3000));
 
-  ReceiptProof noise;
-  assert(stream(noise, "HELXOHELOheLLOxyzELLO", 1000) == 0);
-  assert(!noise.led(2000));
-  assert(stream(noise, "HHELLO", 2000) == 1); // Restart on repeated H
-  assert(stream(noise, "HELLOHELLO", 3000) == 2); // Back-to-back valid packets
-  assert(noise.led(3081));            // Latest proof restarts three pulses
+  ReceiptProof prefix, suffix, concatenated, interrupted, noise;
+  stream(prefix, "XHELLO", 1000);
+  assert(!prefix.poll(1100)); // Not exact: preceded by another byte.
+  stream(suffix, "HELLOX", 1000);
+  assert(!suffix.poll(1100)); // Not exact: followed by another byte.
+  stream(concatenated, "HELLOHELLO", 1000);
+  assert(!concatenated.poll(1200)); // No packet separator.
+  stream(interrupted, "HELXLO", 1000);
+  assert(!interrupted.poll(1200));
+  stream(noise, "HELXOHELOheLLOxyzELLO", 1000);
+  assert(!noise.poll(1500));
 
-  ReceiptProof delayed;
-  assert(stream(delayed, "HELL", 100) == 0);
-  assert(!delayed.consume('O', 500));  // A stale partial frame must not pass
-  assert(stream(delayed, "HELLO", 600) == 1);
+  ReceiptProof repeated;
+  isolated(repeated, 1000);
+  isolated(repeated, 2000);
+  assert(repeated.led(2062)); // A new isolated receipt restarts the flashes.
 
-  ReceiptProof rolled;
+  ReceiptProof delayed, boundary, fragmented, scattered, buffered;
+  isolated(buffered, 1000, 0); // Receive buffer can be drained at once.
+  isolated(boundary, 1000, 25);
+  stream(fragmented, "HELLO", 1000, 26);
+  assert(!fragmented.poll(1200));
+  stream(scattered, "HELLO", 1000, 100);
+  assert(!scattered.poll(1500));
+  stream(delayed, "HELL", 100);
+  delayed.consume('O', 500);
+  assert(!delayed.poll(600));
+  isolated(delayed, 700);
+
   const uint32_t wrapStart = UINT32_MAX - 20U;
-  assert(stream(rolled, "HELLO", wrapStart) == 1);
-  assert(rolled.led(static_cast<uint32_t>(wrapStart + 36U)));
-  assert(!rolled.led(static_cast<uint32_t>(wrapStart + 156U)));
-  assert(rolled.led(static_cast<uint32_t>(wrapStart + 276U)));
+  ReceiptProof rolled, rolledFragmented;
+  isolated(rolled, wrapStart);
+  assert(rolled.led(static_cast<uint32_t>(wrapStart + 4 * 9 + 26)));
+  stream(rolledFragmented, "HELLO", wrapStart, 100);
+  assert(!rolledFragmented.poll(static_cast<uint32_t>(wrapStart + 500)));
 
+  ReceiptProof edge, next;
+  stream(edge, "HELLO", 1000);
+  edge.consume('X', 1000+4*9+25);
+  assert(!edge.poll(1100));
+  stream(next, "HELLO", 1000);
+  // When serial bytes are buffered, processing timestamps cannot establish
+  // whether a following byte arrived before the guard expired. Reject it.
+  next.consume('X', 1000+4*9+26);
+  assert(!next.poll(1100));
 
-  // A byte takes ~8.16ms at 1225 baud (8N1). The former 250ms timeout
-  // incorrectly certified "HELLO" assembled from 100ms-spaced fragments.
-  // These cases exercise the actual hardware-independent receipt detector,
-  // not an independent reimplementation of its matcher.
-  ReceiptProof immediate, boundary, fragmented, scattered, rolledFragmented;
-  assert(stream(immediate, "HELLO", 1000, 0) == 1);  // Buffered bytes drained at once
-  assert(stream(boundary, "HELLO", 1000, 25) == 1); // Inclusive 25ms bound
-  assert(stream(fragmented, "HELLO", 1000, 26) == 0);
-  assert(stream(scattered, "HELLO", 1000, 100) == 0);
-  assert(stream(rolledFragmented, "HELLO", wrapStart, 100) == 0);
-  assert(stream(delayed, "HELLO", 900, 9) == 1); // Recovery after stale fragment
-  std::cout << "PASS: exact receipts, noise rejection, tightened inter-byte timing, fragmented data, three pulses, clock wrap\n";
+  std::cout << "PASS: isolated HELLO, prefix/suffix rejection, timing, rollover, buffered bytes, three LED flashes\n";
 }

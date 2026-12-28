@@ -69,17 +69,23 @@ volume is a separate control and must still be set cautiously. This behavior
 prevents a false safety impression that lowering the on-screen slider lowers
 an already-playing modem tone.
 
-## Diagnostic receipt gap (25 milliseconds)
+## Isolated diagnostic receipt (25 millisecond guards)
 
-The built-in LED confirmation is deliberately stricter than a loose
-character-sequence match. Each received `HELLO` character must follow the
-previous within **25 ms**, roughly three times a complete 1225-baud/8N1
-byte period (**8.16 ms**). The previous 250 ms per-character timeout could
-merge intermittent corrupt or disconnected byte fragments into an apparently
-successful physical receive test. Tests now exercise 25 ms versus 26 ms gaps,
-100 ms-spaced false positives, instant receive-buffer draining, and clock
-wraparound. This does not add framing or checksums to the signal: a five-byte
-raw stream cannot by itself prove cable integrity or packet origin.
+The original LED proof accepted the substring `HELLO` even in the corrupted
+or longer stream `XHELLO` or `HELLOX`. It now waits for an idle gap of more
+than 25 ms **before H**, then allows up to 25 ms between the five decoded
+characters, and waits for more than 25 ms **after O** before flashing. A
+suffix within that last window cancels confirmation; it never relies on the
+last received byte alone. After every modem-buffer drain, the Uno polls the
+candidate without blocking. The three flashes therefore begin at least
+26 ms after the final O, still fitting within the 750 ms calibration retry
+spacing. Boundary, noise, buffered receive, fragmented messages, repeated
+isolated receipts and 32-bit clock rollover are covered by the firmware test.
+
+This is a conservative stream-isolation heuristic, not an actual packet
+boundary detector. SoftModem does not timestamp bytes as they arrive in its
+buffer, so queued messages with ambiguous spacing are rejected. It does not
+establish cable integrity, a measured error rate or message authentication.
 
 ## Preventing stale native audio replay
 

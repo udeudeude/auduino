@@ -222,3 +222,6 @@ reject mismatched configurations. See [the hardware compatibility contract](docs
 ### Older Safari offline restart
 
 Safari on iOS 9 through 11.2 has no service workers, so the main app cannot guarantee an offline restart. Visit [`web/legacy.html`](web/legacy.html) **while online**, allow its historical Safari Application Cache to finish installing, then reopen that same URL offline. Its `legacy.appcache` lists both the page and original `fsk.js` encoder, uses an explicit version marker, and never changes SoftModem/WebJack audio. Current browsers should continue using `web/index.html` and its versioned service worker. A real older iPad and the deployed site's `text/cache-manifest` response still require verification; storage retention and physical audio playback are not guaranteed. GameCast/podcast remain deferred.
+
+
+The legacy Application Cache manifest is generated from the contents of the cached page and original encoder, not merely a manually incremented release number. Run `node scripts/build-legacy.cjs` after changing either file; the build check rejects stale manifest bytes. This fingerprint detects accidental release drift, not malicious tampering. Physical iPad offline tests and verification that the deployment serves `legacy.appcache` as `text/cache-manifest` are still required.

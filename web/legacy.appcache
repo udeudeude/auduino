@@ -1,5 +1,6 @@
 CACHE MANIFEST
-# auduino-legacy-v24: bump with shell on every release
+# auduino-legacy-v25: generated from offline assets
+# content-fingerprint-fnv64: deb6909c5762315d
 CACHE:
 ./legacy.html
 ./fsk.js

@@ -11,8 +11,22 @@ const legacy=fs.readFileSync(path.join(web,'legacy.html'),'utf8');
 const modern=fs.readFileSync(path.join(web,'index.html'),'utf8');
 const sw=fs.readFileSync(path.join(web,'sw.js'),'utf8');
 const manifest=fs.readFileSync(path.join(web,'legacy.appcache'),'utf8');
-const generated=require('../scripts/build-legacy.cjs').render(modern);
+const builder=require('../scripts/build-legacy.cjs');
+const generated=builder.render(modern);
 assert.equal(legacy,generated,'legacy edition must remain byte-for-byte generated from modern sender');
+// Attack: a transmitter hotfix under an unchanged release label previously
+// left the AppCache manifest byte-identical, so older Safari kept stale code.
+const encoder=fs.readFileSync(path.join(web,'fsk.js'),'utf8');
+assert.equal(manifest,builder.manifestFor(legacy,encoder,sw),
+ 'offline manifest must be bound to the actual cached page and encoder');
+assert.notEqual(builder.manifestFor(legacy+'\n<!--hotfix-->',encoder,sw),manifest,
+ 'HTML-only hotfix must invalidate the manifest');
+assert.notEqual(builder.manifestFor(legacy,encoder+'\n// modem fix',sw),manifest,
+ 'encoder-only hotfix without a release bump must invalidate the manifest');
+assert.throws(function(){
+ builder.manifestFor(legacy,encoder,sw.replace('CACHE_NAME=', 'REMOVED='));
+},/Missing modern service worker release/,
+ 'release identity must be present');
 assert.match(legacy,/<html lang="en" manifest="\.\/legacy\.appcache">/);
 assert.doesNotMatch(modern,/<html[^>]+manifest="\.\/legacy\.appcache"/,
   'AppCache must never claim the modern service-worker entry');

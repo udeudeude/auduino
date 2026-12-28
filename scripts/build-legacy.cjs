@@ -7,6 +7,24 @@ const path=require('node:path');
 const web=path.join(__dirname,'..','web');
 const source=fs.readFileSync(path.join(web,'index.html'),'utf8');
 const dest=path.join(web,'legacy.html');
+const manifestDest=path.join(web,'legacy.appcache');
+// AppCache checks the manifest bytes, not the files it lists. Without a
+// manifest change, Safari can indefinitely replay an obsolete transmitter.
+function fingerprint(content){
+  let hash=0xcbf29ce484222325n;
+  for(let i=0;i<content.length;i++){
+    hash^=BigInt(content.charCodeAt(i));
+    hash=BigInt.asUintN(64,hash*0x100000001b3n);
+  }
+  return hash.toString(16).padStart(16,'0');
+}
+function manifestFor(page,encoder,worker){
+  const match=worker.match(/CACHE_NAME='auduino-shell-(v\d+)'/);
+  if(!match)throw Error('Missing modern service worker release');
+  return 'CACHE MANIFEST\n# auduino-legacy-'+match[1]+': generated from offline assets\n'+
+    '# content-fingerprint-fnv64: '+fingerprint(page+'\0'+encoder)+'\n'+
+    'CACHE:\n./legacy.html\n./fsk.js\n\nNETWORK:\n*\n';
+}
 function exactlyOnce(s,oldText,newText,reason){
   const first=s.indexOf(oldText);
   if(first<0||s.indexOf(oldText,first+1)!==-1)throw Error('Legacy generator mismatch: '+reason);
@@ -69,14 +87,22 @@ function render(html){
 }
 if(require.main===module){
   const output=render(source);
+  const manifest=manifestFor(output,fs.readFileSync(path.join(web,'fsk.js'),'utf8'),
+    fs.readFileSync(path.join(web,'sw.js'),'utf8'));
   if(process.argv.indexOf('--check')!==-1){
     if(!fs.existsSync(dest)||fs.readFileSync(dest,'utf8')!==output){
       console.error('web/legacy.html is stale. Run node scripts/build-legacy.cjs');
       process.exitCode=1;
-    }else console.log('PASS: legacy page generated from current transmitter without drift');
+    }
+    if(!fs.existsSync(manifestDest)||fs.readFileSync(manifestDest,'utf8')!==manifest){
+      console.error('web/legacy.appcache is stale. Run node scripts/build-legacy.cjs');
+      process.exitCode=1;
+    }
+    if(!process.exitCode)console.log('PASS: legacy page and content-bound offline manifest match current transmitter');
   }else{
     fs.writeFileSync(dest,output);
-    console.log('Updated web/legacy.html');
+    fs.writeFileSync(manifestDest,manifest);
+    console.log('Updated web/legacy.html and web/legacy.appcache');
   }
 }
-module.exports={render};
+module.exports={render,manifestFor,fingerprint};

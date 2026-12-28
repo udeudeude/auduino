@@ -1,11 +1,11 @@
 /* Auduino offline application shell. Bump version on every release. */
 'use strict';
-const CACHE_NAME='auduino-shell-v19';
+const CACHE_NAME='auduino-shell-v20';
 const SHELL=['./','./index.html','./fsk.js','./manifest.webmanifest'];
 const scope=new URL(self.registration.scope);
 const shellPaths=new Set(SHELL.map(path=>new URL(path,scope).pathname));
 self.addEventListener('install',event=>{
-  event.waitUntil(caches.open(CACHE_NAME).then(cache=>cache.addAll(SHELL))
+  // Cache Storage and the browser HTTP cache are different. An old, still-\n  // fresh HTTP response would otherwise be saved under the new release name.\n  // Explicit reload requests fetch the actual new bytes before offline install.\n  event.waitUntil(caches.open(CACHE_NAME).then(cache=>cache.addAll(\n    SHELL.map(path=>new Request(new URL(path,scope).href,{cache:'reload'}))))
     .then(()=>self.skipWaiting()));
 });
 self.addEventListener('activate',event=>{
